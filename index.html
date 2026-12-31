@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aplikasi Apotek</title>
+<meta name="claude:search" content="Aplikasi pengelolaan apotek berbahasa Indonesia untuk satu apotek: kasir, stok per batch, tanggal kedaluwarsa, faktur PBF, laba rugi, PPh Final UMKM, obat terlaris, dan prediksi kebutuhan bulan depan. Dibuka dengan data contoh, bidang kuning dengan tulisan hitam. Sebutan lain: software apotek, pharmacy management, inventory dan POS apotek.">
+<style>
+/* Warna: kuning rivanol sebagai bidang utama, tinta hitam, kertas putih.
+   Hijau, biru, dan merah hanya dipakai untuk tanda golongan obat dan status, jadi artinya tidak pernah kabur. */
+:root {
+  color-scheme: only light !important; /* tetap terang walau dibuka di dalam aplikasi yang memakai mode gelap */
+  --kuning: #ffdd33; --kuning-muda: #fff6c9; --tinta: #1b1c1e; --kertas: #fff; --alas: #f3f3ee; --garis: #d9d9cf; --redup: #585b54;
+  --bahaya: #b0231b; --bahaya-alas: #fdebe9; --awas: #854600; --awas-alas: #ffefd4; --baik: #1a6534; --baik-alas: #e3f3e6;
+  --judul: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
+  --badan: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 16px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--kertas); color: var(--tinta); font: 16px/1.5 var(--badan); overflow-x: clip; }
+h1, h2, h3, .besar, .merek, table, .grafik, .uang { font-variant-numeric: tabular-nums; }
+h1, h2, h3, .besar, .merek { font-family: var(--judul); font-weight: 600; line-height: 1.12; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(1.7rem, 1.2rem + 1.9vw, 2.5rem); }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0; max-width: 70ch; }
+a { color: inherit; text-underline-offset: 3px; }
+a, button, summary, select, label[for], input[type=checkbox], input[type=radio], label:has(input) { cursor: pointer; }
+:focus-visible { outline: 3px solid #1f5fbf; outline-offset: 2px; border-radius: 3px; }
+.redup { color: var(--redup); }
+.kecil { font-size: .875rem; }
+.sembunyi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lompat { position: absolute; left: -999px; } .lompat:focus { left: 8px; top: 8px; z-index: 20; background: var(--kertas); padding: 10px 14px; }
+
+/* Rangka */
+#rangka { display: grid; grid-template-columns: 212px minmax(0, 1fr); min-height: 100vh; }
+.sisi { background: var(--kuning); }
+.sisi > div { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 22px 12px; }
+.merek { display: block; font-size: 1.3rem; text-decoration: none; padding: 0 10px 18px; overflow-wrap: anywhere; }
+.sisi nav a, .menu a { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 6px; text-decoration: none; font-weight: 600; }
+.sisi nav a:hover, .menu a:hover { background: #f2c900; } .sisi nav a:active, .menu a:active { background: #e3bc00; }
+.sisi nav a[aria-current], .menu a[aria-current] { background: var(--tinta); color: #fff; }
+.sisi nav b, .menu b { font: 600 .82rem/1 var(--badan); background: var(--bahaya); color: #fff; padding: 4px 7px; border-radius: 4px; }
+main { padding: 26px clamp(16px, 3vw, 40px) 60px; max-width: 1280px; width: 100%; outline: none; }
+#bawah { display: none; }
+.pita { background: var(--kuning-muda); padding: 12px clamp(16px, 3vw, 40px); display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: -26px calc(-1 * clamp(16px, 3vw, 40px)) 24px; }
+.pita p { flex: 1 1 300px; }
+.kepala { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: end; justify-content: space-between; margin-bottom: 20px; }
+.kepala > div:first-child { flex: 1 1 340px; } .kepala p { margin-top: 6px; color: var(--redup); }
+section { margin-top: 38px; } section > h2 { margin-bottom: 12px; } section > h2 + p { margin: -6px 0 14px; color: var(--redup); }
+.dua { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 38px; }
+
+/* Tombol dan isian */
+button, .tombol { font: 600 1rem/1.2 var(--badan); min-height: 44px; padding: 10px 16px; border: 1.5px solid var(--tinta); border-radius: 6px; background: var(--kertas); color: var(--tinta); display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+button:hover, .tombol:hover { background: var(--alas); } button:active, .tombol:active { background: var(--garis); }
+.utama { background: var(--tinta); color: #fff; } .utama:hover { background: #3a3c40; } .utama:active { background: #000; }
+.hapus { border-color: var(--bahaya); color: var(--bahaya); } .hapus:hover { background: var(--bahaya-alas); }
+.hapus.utama { background: var(--bahaya); color: #fff; } .hapus.utama:hover { background: #8d1a14; }
+.polos { border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 3px; padding-inline: 8px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.deret { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+input, select, textarea { font: inherit; width: 100%; min-height: 44px; padding: 9px 11px; border: 1.5px solid #85877f; border-radius: 6px; background: var(--kertas); color: var(--tinta); }
+textarea { min-height: 130px; } ::placeholder { color: #6d7069; opacity: 1; }
+input[type=checkbox], input[type=radio] { width: 22px; min-height: 22px; height: 22px; padding: 0; accent-color: var(--tinta); margin: 0; flex: none; }
+input[aria-invalid=true] { border-color: var(--bahaya); }
+.isian { display: grid; gap: 4px; align-content: start; } .isian > label, .label { font-weight: 600; font-size: .95rem; }
+.isian small { color: var(--redup); font-size: .85rem; }
+.kisi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; } .penuh { grid-column: 1 / -1; }
+.saring { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; align-items: end; } .saring .isian { flex: 1 1 170px; max-width: 320px; } .saring .lebar { flex: 3 1 260px; max-width: none; }
+.pilihan { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
+.pilihan label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1.5px solid #85877f; border-radius: 6px; font-weight: 600; }
+.pilihan label:hover { background: var(--alas); } .pilihan label:has(:checked) { border-color: var(--tinta); background: var(--kuning); }
+.salah { color: var(--bahaya); font-weight: 600; } .salah:empty { display: none; }
+.catatan { background: var(--alas); padding: 14px 16px; border-radius: 6px; } .catatan.awas { background: var(--awas-alas); } .catatan.bahaya { background: var(--bahaya-alas); }
+.catatan + .catatan { margin-top: 10px; }
+
+/* Tab */
+.tab { display: flex; gap: 4px; overflow-x: auto; border-bottom: 2px solid var(--tinta); margin-bottom: 22px; }
+.tab a { flex: none; padding: 11px 16px; min-height: 44px; text-decoration: none; font-weight: 600; border-radius: 6px 6px 0 0; } .tab a:hover { background: var(--alas); }
+.tab a[aria-current] { background: var(--tinta); color: #fff; }
+
+/* Tabel */
+.gulir { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; font-size: .9rem; color: var(--redup); padding: 8px 12px 8px 0; border-bottom: 1.5px solid var(--tinta); vertical-align: bottom; }
+td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--garis); vertical-align: top; }
+th:last-child, td:last-child { padding-right: 0; } .ang { text-align: right; white-space: nowrap; }
+tbody tr:hover { background: #fafaf6; }
+.jumlah td { font-weight: 700; border-top: 1.5px solid var(--tinta); border-bottom: 0; }
+td input { max-width: 110px; text-align: right; } td .deret { gap: 6px; justify-content: flex-end; }
+.obat { display: flex; gap: 10px; align-items: flex-start; } .obat svg { flex: none; margin-top: 2px; } .obat a { font-weight: 600; }
+.obat small { display: block; color: var(--redup); font-size: .85rem; }
+.cap { display: inline-block; font-size: .85rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; background: var(--alas); white-space: nowrap; }
+.cap.bahaya { background: var(--bahaya-alas); color: var(--bahaya); } .cap.awas { background: var(--awas-alas); color: var(--awas); } .cap.baik { background: var(--baik-alas); color: var(--baik); }
+.kosong { padding: 30px 0; border-block: 1px solid var(--garis); } .kosong h3 { margin-bottom: 6px; } .kosong .deret { margin-top: 14px; }
+
+/* Beranda */
+.tanya { background: var(--kuning); border-radius: 8px; padding: 18px; margin-bottom: 30px; }
+.tanya form { display: flex; gap: 10px; } .tanya input { font-size: 1.1rem; min-height: 52px; border-color: var(--tinta); } .tanya form button { min-height: 52px; flex: none; }
+.tanya label { display: block; font-weight: 600; margin-bottom: 8px; }
+.tanya .contoh { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 0 6px; } .tanya .polos { font-weight: 400; font-size: .95rem; padding-inline: 6px; } .tanya .polos:hover { background: #f2c900; }
+.jawab { background: var(--kertas); border-radius: 6px; padding: 16px; margin-top: 12px; } .jawab > p { font-size: 1.1rem; font-weight: 600; }
+.jawab dl { margin: 10px 0 0; } .jawab dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 7px 0; border-top: 1px solid var(--garis); } .jawab dd { margin: 0; }
+.muka { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 38px; }
+.tugas { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid var(--tinta); }
+.tugas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--garis); }
+.tugas strong { font-size: 1.08rem; display: block; } .tugas .bahaya strong { color: var(--bahaya); }
+.hari { background: var(--alas); border-radius: 8px; padding: 20px; align-self: start; } .hari .besar { font-size: clamp(2rem, 1.4rem + 2vw, 2.9rem); margin: 4px 0 2px; }
+.hari dl { margin: 16px 0; } .baris2 { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-top: 1px solid var(--garis); } .baris2 dd { margin: 0; font-weight: 600; text-align: right; } .hari .utama { width: 100%; }
+
+/* Grafik: hitam = sudah terjadi, kuning = prediksi */
+.grafik { display: flex; align-items: stretch; height: 250px; }
+.kol { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+.kol i { width: 76%; max-width: 46px; background: var(--tinta); border-radius: 4px 4px 0 0; min-height: 1px; }
+.kol.duga i { background: var(--kuning); border: 2px solid var(--tinta); border-bottom: 0; } .kol.gawat i { background: var(--bahaya); } .kol.jalan i { background: #6b6e68; }
+.kol .n { font-size: .82rem; margin-bottom: 4px; white-space: nowrap; } .kol .x { width: 100%; border-top: 1.5px solid var(--tinta); text-align: center; font-size: .84rem; padding-top: 5px; min-height: 28px; white-space: nowrap; }
+.kol.duga .n, .kol.duga .x { font-weight: 700; }
+.kol[data-tip]:hover::after, .kol[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); background: var(--tinta); color: #fff; padding: 7px 10px; border-radius: 4px; font-size: .85rem; white-space: pre; z-index: 3; pointer-events: none; }
+.kol:first-child::after { left: 0 !important; transform: none !important; } .kol:last-child::after { left: auto !important; right: 0; transform: none !important; }
+.kunci { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .88rem; color: var(--redup); margin-top: 8px; } .kunci span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--tinta); border-radius: 2px; }
+.kunci .duga::before { background: var(--kuning); border: 2px solid var(--tinta); } .kunci .jalan::before { background: #6b6e68; } .kunci .gawat::before { background: var(--bahaya); }
+.peringkat { list-style: none; margin: 0; padding: 0; } .peringkat li { padding: 9px 0; border-bottom: 1px solid var(--garis); } .peringkat li > div:first-child { display: flex; justify-content: space-between; gap: 14px; }
+.peringkat .bar { height: 8px; margin-top: 6px; background: var(--alas); border-radius: 2px; } .peringkat .bar i { display: block; height: 100%; background: var(--tinta); border-radius: 2px; min-width: 2px; }
+
+/* Kasir */
+.kasir { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.cari { font-size: 1.15rem; min-height: 54px; border-color: var(--tinta); }
+.hasil { list-style: none; margin: 12px 0 0; padding: 0; } .hasil button { width: 100%; justify-content: space-between; text-align: left; border: 0; border-bottom: 1px solid var(--garis); border-radius: 0; padding: 10px 4px; font-weight: 400; } .hasil button:hover:not(:disabled) { background: var(--kuning-muda); }
+.hasil .obat b { font-weight: 600; } .hasil .kanan { text-align: right; flex: none; } .hasil .kanan b { display: block; }
+.nota { background: var(--alas); border-radius: 8px; padding: 18px; position: sticky; top: 16px; }
+.nota ul { list-style: none; margin: 12px 0; padding: 0; } .nota li { padding: 9px 0; border-top: 1px solid var(--garis); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.nota li > .ang { text-align: right; } .jml { display: flex; align-items: center; gap: 4px; justify-content: flex-end; } .jml button { width: 44px; padding: 0; font-size: 1.2rem; } .jml input { width: 56px; text-align: center; padding-inline: 4px; } .jml .polos { width: auto; font-size: 1rem; padding-inline: 8px 0; }
+.bayar { display: grid; gap: 14px; } .total { background: var(--kuning); margin: 4px -18px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; } .total .besar { font-size: 2.2rem; }
+.kembali { display: flex; justify-content: space-between; font-weight: 700; font-size: 1.1rem; }
+.simpan { display: grid; gap: 8px; background: var(--alas); }
+.nota .utama { width: 100%; min-height: 54px; font-size: 1.1rem; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding-inline: 18px; } .nota .utama .uang { font-size: 1.35rem; }
+@media (min-width: 901px) { .nota { max-height: calc(100vh - 42px); overflow-y: auto; scroll-padding-bottom: 110px; } .pita ~ .kasir .nota { max-height: calc(100vh - 140px); }
+  /* Blok bayar dilebur supaya tombol simpan menempel di dasar nota, bukan terkurung di bloknya sendiri. */
+  .bayar { display: contents; } .bayar > * { margin-bottom: 14px; } .simpan { position: sticky; bottom: -8px; z-index: 1; box-shadow: 0 0 0 10px var(--alas); } }
+
+/* Pajak */
+.ukur { height: 26px; background: var(--alas); border-radius: 4px; overflow: hidden; display: flex; margin: 14px 0 8px; } .ukur i { background: var(--tinta); } .ukur i + i { background: var(--kuning); border-block: 2px solid var(--tinta); border-right: 2px solid var(--tinta); }
+
+/* Dialog dan kabar */
+dialog { border: 0; border-radius: 10px; padding: 24px; width: min(94vw, 560px); max-height: 90vh; overflow-y: auto; background: var(--kertas); color: var(--tinta); box-shadow: 0 12px 44px #0005; } dialog.lebar { width: min(96vw, 860px); } dialog::backdrop { background: #1b1c1e99; }
+dialog h2 { margin-bottom: 14px; } dialog form, dialog .susun { display: grid; gap: 16px; } dialog .kaki { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+/* Laci menu di HP dan tablet: kuning seperti menu samping, keluar dari bilah bawah tempat tombolnya ditekan.
+   Dikelompokkan dengan jarak, bukan garis. Teksnya segaris dengan tepi kiri halaman (6 + 10 = 16px). */
+dialog.laci { inset: auto 0 0; margin: 0; width: 100%; max-width: 100%; max-height: 88vh; max-height: 88dvh; border-radius: 10px 10px 0 0; padding: 12px 6px calc(18px + env(safe-area-inset-bottom)); background: var(--kuning); box-shadow: none; }
+dialog.laci[open] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 10px; }
+.laci h2 { margin: 0; padding-left: 10px; } .laci > button { margin-right: 10px; }
+.menu { grid-column: 1 / -1; display: grid; gap: 16px; } .menu div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; align-content: start; }
+.menu h3 { grid-column: 1 / -1; font: 400 .9rem/1.4 var(--badan); padding-left: 10px; } .menu a { min-height: 48px; font-size: 1.05rem; }
+@media (min-width: 600px) { .menu { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } .menu div { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: no-preference) { dialog.laci[open] { animation: naik .18s ease-out; } @keyframes naik { from { transform: translateY(48px); opacity: 0; } } }
+#kabar { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 30; width: max-content; max-width: 92vw; } #kabar:not(:empty) { background: var(--tinta); color: #fff; padding: 13px 18px; border-radius: 6px; font-weight: 600; } #kabar.bahaya { background: var(--bahaya); }
+.struk { font: 13px/1.45 Consolas, "Courier New", monospace; width: 100%; max-width: 280px; margin-inline: auto; background: #fff; color: #000; } .struk h4 { margin: 0; text-align: center; font-size: 15px; } .struk p { text-align: center; } .struk hr { border: 0; border-top: 1px dashed #000; margin: 7px 0; } .struk div { display: flex; justify-content: space-between; gap: 10px; }
+.faktur { display: grid; gap: 14px; } .brs { display: grid; grid-template-columns: 2.4fr .8fr 1fr 1.1fr .7fr 1fr 1fr auto; gap: 8px; align-items: end; padding-bottom: 14px; border-bottom: 1px solid var(--garis); } .brs .salah { grid-column: 1 / -1; }
+#cetak { display: none; }
+
+@media (max-width: 1080px) { .brs { grid-template-columns: repeat(4, minmax(0, 1fr)); } .brs > :first-child { grid-column: span 2; } }
+@media (max-width: 900px) {
+  #rangka { display: block; } .sisi { display: none; } main { padding: 18px 16px 100px; } .pita { margin: -18px -16px 20px; padding-inline: 16px; }
+  #bawah { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0; background: var(--kuning); z-index: 10; padding-bottom: env(safe-area-inset-bottom); }
+  #bawah a, #bawah button { min-height: 58px; padding: 4px; border: 0; border-radius: 0; background: none; font: 600 .9rem/1.2 var(--badan); display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; } #bawah [aria-current] { background: var(--tinta); color: #fff; }
+  .muka, .dua, .kasir { grid-template-columns: minmax(0, 1fr); gap: 28px; } .muka .hari { order: -1; } .nota { position: static; } #kabar { bottom: 76px; }
+}
+/* HP dan tablet: tombol simpan dan pesan salahnya menempel di atas bilah menu begitu ada obat di nota.
+   Tidak di layar yang sangat pendek (HP dimiringkan), karena akan memakan sepertiga layar. */
+@media (max-width: 900px) and (min-height: 481px) {
+  .simpan { position: fixed; inset: auto 0 calc(58px + env(safe-area-inset-bottom)); z-index: 9; padding: 10px 16px; border-top: 1.5px solid var(--tinta); }
+  main:has(.simpan) { padding-bottom: 170px; } html:has(.simpan) { scroll-padding-bottom: 180px; } body:has(.simpan) #kabar { bottom: 150px; }
+}
+@media (max-width: 640px) {
+  .grafik { height: 210px; } .kol:nth-last-child(n+8) { display: none; }
+  .tumpuk thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tumpuk, .tumpuk tbody { display: block; }
+  .tumpuk tr { display: grid; padding: 12px 0; border-bottom: 1px solid var(--garis); gap: 4px; } .tumpuk td { display: flex; justify-content: space-between; gap: 14px; border: 0; padding: 2px 0; text-align: right; white-space: normal; }
+  .tumpuk td::before { content: attr(data-l); color: var(--redup); text-align: left; flex: none; max-width: 48%; } .tumpuk td:first-child { text-align: left; } .tumpuk td:first-child::before, .tumpuk td[data-l=""]::before { content: none; } .tumpuk td:empty { display: none; } .tumpuk .jumlah { border-top: 1.5px solid var(--tinta); }
+  .nota li > .kecil, .nota li > .jml { grid-column: 1 / -1; }
+  .tugas li { grid-template-columns: minmax(0, 1fr); } .tugas .tombol { justify-self: start; } .tanya form { flex-wrap: wrap; } .tanya form button { width: 100%; } .brs { grid-template-columns: repeat(2, minmax(0, 1fr)); } dialog:not(.laci) { padding: 18px; }
+}
+@media print {
+  body.nyetak > :not(#cetak) { display: none !important; } body.nyetak #cetak { display: block; font-size: 12px; } body.nyetak { background: #fff; } #cetak h1 { font-size: 18px; } #cetak table { font-size: 12px; } #cetak td, #cetak th { padding: 5px 6px 5px 0; color: #000; } #cetak .ttd { margin-top: 36px; display: flex; justify-content: flex-end; text-align: center; } #cetak .kop { text-align: center; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; } #cetak .kop p { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<a class="lompat" href="#isi">Langsung ke isi</a>
+<div id="rangka">
+  <header class="sisi"><div><a class="merek" href="#beranda" id="merek">Apotek</a><nav id="nav" aria-label="Menu utama"></nav></div></header>
+  <main id="isi" tabindex="-1"><p role="status">Membuka catatan apotek...</p></main>
+</div>
+<nav id="bawah" aria-label="Menu cepat"></nav>
+<dialog id="dlg" aria-labelledby="judul-dlg"></dialog>
+<div id="kabar" role="status" aria-live="polite"></div>
+<div id="cetak"></div>
+<script>
+/* Inti perhitungan apotek. Tidak menyentuh layar atau penyimpanan, jadi bisa diuji dengan Node. */
+const Inti = (() => {
+  'use strict';
+
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  /* ---------- Tanggal: selalu teks lokal YYYY-MM-DD atau YYYY-MM ---------- */
+  const dua = n => String(n).padStart(2, '0');
+  const tgl = d => `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}`;
+  const waktu = d => `${tgl(d)}T${dua(d.getHours())}:${dua(d.getMinutes())}`;
+  const keDate = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d || 1, 12); };
+  const tambahHari = (s, n) => { const d = keDate(s); d.setDate(d.getDate() + n); return tgl(d); };
+  const selisihHari = (a, b) => Math.round((keDate(b) - keDate(a)) / 864e5);
+  const hariDalamBulan = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+  const akhirBulan = ym => `${ym}-${dua(hariDalamBulan(ym))}`;
+  const geserBulan = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${dua(d.getMonth() + 1)}`; };
+  const jarakBulan = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + m2 - m1; };
+  const namaBulan = ym => { const [y, m] = ym.split('-').map(Number); return `${BULAN[m - 1]} ${y}`; };
+  const bulanPendek = ym => BULAN_PENDEK[+ym.slice(5, 7) - 1];
+  const tglTeks = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return `${d} ${BULAN_PENDEK[m - 1]} ${y}`; };
+  const edTeks = s => `${s.slice(5, 7)}/${s.slice(0, 4)}`;
+
+  /* ---------- Membaca angka dan tanggal yang diketik orang ---------- */
+  function bacaAngka(v) {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+    let s = String(v ?? '').replace(/rp\.?/i, '').replace(/\s/g, '');
+    if (!s) return NaN;
+    if (/^-?\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, '');
+    else if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+  }
+
+  const KUNCI_BULAN = { jan: 1, feb: 2, peb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, ags: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, nop: 11, des: 12, dec: 12 };
+  /* Kemasan sering hanya mencantumkan bulan dan tahun; obatnya berlaku sampai akhir bulan itu. */
+  function bacaED(v) {
+    const s = String(v ?? '').trim().toLowerCase();
+    const buat = (y, m, d) => {
+      if (y < 100) y += 2000;
+      if (!(m >= 1 && m <= 12) || y < 2000 || y > 2099) return null;
+      const ym = `${y}-${dua(m)}`;
+      if (d == null) return akhirBulan(ym);
+      return d >= 1 && d <= hariDalamBulan(ym) ? `${ym}-${dua(d)}` : null;
+    };
+    let k;
+    if ((k = s.match(/^(\d{4})[-/. ](\d{1,2})[-/. ](\d{1,2})$/))) return buat(+k[1], +k[2], +k[3]);
+    if ((k = s.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})$/))) return buat(+k[3], +k[2], +k[1]);
+    if ((k = s.match(/^(\d{4})[-/. ](\d{1,2})$/))) return buat(+k[1], +k[2]);
+    if ((k = s.match(/^(\d{1,2})[-/. ]?(\d{4}|\d{2})$/))) return buat(+k[2], +k[1]);
+    if ((k = s.match(/^(?:(\d{1,2})[-/. ]?)?([a-z]{3,9})[-/. ]?(\d{4}|\d{2})$/)) && KUNCI_BULAN[k[2].slice(0, 3)])
+      return buat(+k[3], KUNCI_BULAN[k[2].slice(0, 3)], k[1] ? +k[1] : undefined);
+    return null;
+  }
+
+  /* ---------- Rupiah ---------- */
+  const angka = (n, d = 0) => Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: d });
+  const rp = n => { const b = Math.round(n || 0); return (b < 0 ? '-Rp' : 'Rp') + angka(Math.abs(b)); };
+  const rpPendek = n => {
+    const a = Math.abs(n), t = n < 0 ? '-' : '';
+    if (a >= 1e9) return `${t}${angka(a / 1e9, 2)} M`;
+    if (a >= 1e6) return `${t}${angka(a / 1e6, a >= 1e7 ? 0 : 1)} jt`;
+    if (a >= 1e3) return `${t}${angka(a / 1e3)} rb`;
+    return t + angka(a);
+  };
+
+  /* ---------- Indeks: sekali jalan membaca semua catatan ---------- */
+  function bangunIndeks(s, hariIni) {
+    const obat = new Map(s.obat.map(o => [o.id, o]));
+    const batch = new Map(), mutasi = new Map(), jualObat = new Map(), masukPertama = new Map();
+    const jualBulan = new Map(), jualHari = new Map();
+    let mulai = null;
+    const wadah = (m, k, b) => { let v = m.get(k); if (!v) m.set(k, v = b()); return v; };
+    const catat = (id, t, jenis, q) => { const r = wadah(wadah(mutasi, id, () => new Map()), t.slice(0, 7), () => ({ masuk: 0, jual: 0, sesuai: 0 })); r[jenis] += q; };
+
+    for (const b of s.batch) {
+      wadah(batch, b.obatId, () => []).push(b);
+      catat(b.obatId, b.tgl, 'masuk', b.awal);
+      if (!masukPertama.has(b.obatId) || b.tgl < masukPertama.get(b.obatId)) masukPertama.set(b.obatId, b.tgl);
+    }
+    for (const l of batch.values()) l.sort((a, b) => a.ed < b.ed ? -1 : a.ed > b.ed ? 1 : a.tgl < b.tgl ? -1 : 1);
+
+    for (const j of s.jual) {
+      if (j.batal) continue;
+      const hari = j.t.slice(0, 10), ym = j.t.slice(0, 7);
+      if (!mulai || hari < mulai) mulai = hari;
+      const kotor = j.items.reduce((n, i) => n + i.qty * i.harga, 0);
+      const potong = kotor ? j.diskon / kotor : 0;
+      let hpp = 0;
+      for (const i of j.items) {
+        const ihpp = i.alok.reduce((n, a) => n + a.qty * a.hpp, 0);
+        hpp += ihpp;
+        catat(i.obatId, j.t, 'jual', i.qty);
+        const r = wadah(wadah(jualObat, i.obatId, () => new Map()), hari, () => ({ qty: 0, omzet: 0, laba: 0 }));
+        const bersih = i.qty * i.harga * (1 - potong);
+        r.qty += i.qty; r.omzet += bersih; r.laba += bersih - ihpp;
+      }
+      for (const [m, k] of [[jualBulan, ym], [jualHari, hari]]) {
+        const r = wadah(m, k, () => ({ kotor: 0, diskon: 0, omzet: 0, hpp: 0, n: 0 }));
+        r.kotor += kotor; r.diskon += j.diskon; r.omzet += j.total; r.hpp += hpp; r.n++;
+      }
+    }
+    for (const x of s.sesuai) catat(x.obatId, x.t, 'sesuai', x.qty);
+    return { s, hariIni, obat, batch, mutasi, jualObat, masukPertama, jualBulan, jualHari, mulai, simpanan: new Map() };
+  }
+
+  /* ---------- Stok ---------- */
+  const batchObat = (ix, id) => ix.batch.get(id) || [];
+  const stokLayak = (ix, id) => batchObat(ix, id).reduce((n, b) => n + (b.ed >= ix.hariIni ? b.sisa : 0), 0);
+  const stokMati = (ix, id) => batchObat(ix, id).reduce((n, b) => n + (b.ed < ix.hariIni ? b.sisa : 0), 0);
+  const hppAkhir = (ix, id) => { const l = batchObat(ix, id); return l.length ? l.reduce((a, b) => (b.tgl >= a.tgl ? b : a)).hpp : 0; };
+
+  /* FEFO: batch yang paling dekat kedaluwarsa keluar lebih dulu, yang sudah lewat tidak pernah diambil. */
+  function ambilFEFO(batches, qty, hariIni) {
+    const layak = batches.filter(b => b.sisa > 0 && b.ed >= hariIni).sort((a, b) => a.ed < b.ed ? -1 : a.ed > b.ed ? 1 : a.tgl < b.tgl ? -1 : 1);
+    const alok = [];
+    let sisa = qty;
+    for (const b of layak) {
+      if (sisa <= 0) break;
+      const q = Math.min(b.sisa, sisa);
+      alok.push({ batchId: b.id, qty: q, hpp: b.hpp });
+      sisa -= q;
+    }
+    return { alok, kurang: Math.max(0, sisa) };
+  }
+
+  /* Kartu stok disusun ulang dari catatan aslinya, sehingga saldo akhirnya bisa dicocokkan dengan isi batch. */
+  function kartuStok(ix, id) {
+    const s = ix.s, ev = [];
+    const faktur = new Map(s.masuk.map(m => [m.id, m]));
+    for (const b of batchObat(ix, id)) {
+      const f = b.masukId && faktur.get(b.masukId);
+      ev.push({ t: b.tgl + 'T00:00', ket: f ? `Masuk dari ${f.pbf}, faktur ${f.no}` : 'Stok awal', batch: b.no, qty: b.awal });
+    }
+    const no = new Map(batchObat(ix, id).map(b => [b.id, b.no]));
+    for (const j of s.jual) for (const i of j.items) if (i.obatId === id) for (const a of i.alok) {
+      ev.push({ t: j.t, ket: `Terjual, ${j.no}`, batch: no.get(a.batchId), qty: -a.qty });
+      if (j.batal) ev.push({ t: j.batalT, ket: `Penjualan ${j.no} dibatalkan`, batch: no.get(a.batchId), qty: a.qty });
+    }
+    for (const x of s.sesuai) if (x.obatId === id) ev.push({ t: x.t, ket: `${JENIS_SESUAI[x.jenis] || x.jenis}${x.ket ? ', ' + x.ket : ''}`, batch: no.get(x.batchId), qty: x.qty });
+    ev.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
+    let saldo = 0;
+    for (const e of ev) e.saldo = saldo += e.qty;
+    return ev;
+  }
+  const JENIS_SESUAI = { musnah: 'Dimusnahkan', retur: 'Diretur ke PBF', rusak: 'Rusak', hilang: 'Hilang', opname: 'Koreksi hitung fisik' };
+
+  function rekapBulan(ix, ym) {
+    return ix.s.obat.map(o => {
+      const m = ix.mutasi.get(o.id) || new Map();
+      let awal = 0;
+      for (const [k, r] of m) if (k < ym) awal += r.masuk - r.jual + r.sesuai;
+      const r = m.get(ym) || { masuk: 0, jual: 0, sesuai: 0 };
+      return { obat: o, awal, masuk: r.masuk, jual: r.jual, sesuai: r.sesuai, akhir: awal + r.masuk - r.jual + r.sesuai };
+    });
+  }
+
+  /* ---------- Prediksi ---------- */
+  const rata = a => a.length ? a.reduce((n, x) => n + x, 0) / a.length : 0;
+  const jepit = (x, a, b) => Math.min(b, Math.max(a, x));
+
+  /* Empat cara menebak laju jual per hari. y = laju bulanan berurutan, h = berapa bulan ke depan. */
+  const METODE = {
+    rata: { nama: 'rata-rata 3 bulan', min: 1, f: y => rata(y.slice(-3)) },
+    bobot: { nama: 'rata-rata yang lebih berat ke bulan terbaru', min: 3, f: y => { const [a, b, c] = y.slice(-3); return a * .2 + b * .3 + c * .5; } },
+    tren: {
+      nama: 'tren naik turun', min: 5, f: (y, h) => {
+        let l = y[0], t = y[1] - y[0];
+        const phi = .85;
+        for (let i = 1; i < y.length; i++) { const l0 = l; l = .4 * y[i] + .6 * (l + phi * t); t = .2 * (l - l0) + .8 * phi * t; }
+        let g = 0;
+        for (let k = 1; k <= h; k++) g += phi ** k;
+        return Math.max(0, l + g * t);
+      }
+    },
+    musim: {
+      nama: 'pola musim tahun lalu', min: 13, f: (y, h) => {
+        const n = y.length, k = Math.min(3, n - 12);
+        const lalu = rata(y.slice(n - 12 - k, n - 12)), kini = rata(y.slice(-k));
+        return y[n - 1 + h - 12] * (lalu > 0 ? jepit(kini / lalu, .5, 2) : 1);
+      }
+    },
+  };
+
+  function deretJual(ix, id) {
+    const kini = ix.hariIni.slice(0, 7), tanggal = +ix.hariIni.slice(8, 10);
+    const masuk = ix.masukPertama.get(id);
+    if (!ix.mulai) return [];
+    const awal = masuk && masuk > ix.mulai ? masuk : ix.mulai;
+    if (awal > ix.hariIni) return [];
+    const m = ix.mutasi.get(id), out = [];
+    for (let ym = awal.slice(0, 7); ym <= kini; ym = geserBulan(ym, 1)) {
+      const qty = m?.get(ym)?.jual || 0;
+      const dari = ym === awal.slice(0, 7) ? +awal.slice(8, 10) : 1;
+      const sampai = ym === kini ? tanggal : hariDalamBulan(ym);
+      out.push({ ym, qty, hari: sampai - dari + 1, berjalan: ym === kini && tanggal < hariDalamBulan(ym) });
+    }
+    return out;
+  }
+
+  function ramal(laju, h) {
+    const n = laju.length;
+    if (!n) return null;
+    /* Uji mundur: pura-pura berada di bulan lalu, tebak, lalu bandingkan dengan yang benar-benar terjadi. */
+    const nilai = {};
+    for (const k in METODE) nilai[k] = [];
+    for (let asal = Math.max(1, n - 6 - h + 1); asal + h <= n; asal++) {
+      const y = laju.slice(0, asal), nyata = laju[asal + h - 1];
+      for (const k in METODE) if (asal >= METODE[k].min) nilai[k].push({ asal, salah: Math.abs(METODE[k].f(y, h) - nyata), nyata });
+    }
+    let pilih = 'rata', skor = 1;
+    const dasar = new Map(nilai.rata.map(x => [x.asal, x.salah]));
+    for (const k in METODE) {
+      if (k === 'rata' || nilai[k].length < 2 || n < METODE[k].min) continue;
+      const a = rata(nilai[k].map(x => x.salah)), b = rata(nilai[k].map(x => dasar.get(x.asal)));
+      if (b > 0 && a / b < skor) { skor = a / b; pilih = k; }
+    }
+    const uji = nilai[pilih];
+    const mae = uji.length ? rata(uji.map(x => x.salah)) : null;
+    const nyata = rata(uji.map(x => x.nyata));
+    return { laju: METODE[pilih].f(laju, h), metode: pilih, mae, meleset: mae == null || !nyata ? null : mae / nyata, uji: uji.length };
+  }
+
+  const HARI_MINIMAL = 14;
+  function prediksi(ix, id) {
+    if (ix.simpanan.has(id)) return ix.simpanan.get(id);
+    const kini = ix.hariIni.slice(0, 7), depan = geserBulan(kini, 1), hd = hariDalamBulan(depan);
+    const deret = deretJual(ix, id);
+    let pakai = deret.filter(d => d.ym === kini ? d.hari >= 10 : d.hari >= 7);
+    if (!pakai.length) pakai = deret;
+    const laju = pakai.map(d => d.qty / d.hari);
+    const terjual = deret.reduce((n, d) => n + d.qty, 0), hariCatat = deret.reduce((n, d) => n + d.hari, 0);
+    let hasil;
+    /* Satu strip yang laku di hari pertama bukan berarti 30 strip sebulan. Tunggu dua minggu catatan. */
+    if (!terjual || hariCatat < HARI_MINIMAL) hasil = { bulan: depan, hariCatat, terjual, deret, qty: 0, bawah: 0, atas: 0, lajuKini: 0, lajuDepan: 0, metode: null, meleset: null, yakin: 'belum', cadangan: 0, riwayat: pakai.length };
+    else {
+      const h = jarakBulan(pakai[pakai.length - 1].ym, depan);
+      const r = ramal(laju, h);
+      const qty = r.laju * hd;
+      /* Tanpa uji mundur kita belum tahu seberapa meleset, jadi anggap bisa meleset 40%. */
+      const mae = r.mae == null ? r.laju * .4 : r.mae;
+      const lebar = 1.6 * mae * hd;
+      hasil = {
+        bulan: depan, deret, qty: Math.round(qty), bawah: Math.max(0, Math.floor(qty - lebar)), atas: Math.ceil(qty + lebar),
+        lajuKini: rata(laju.slice(-3)), lajuDepan: r.laju, metode: METODE[r.metode].nama, meleset: r.meleset,
+        yakin: r.uji < 3 || r.meleset == null ? 'rendah' : r.meleset < .15 ? 'tinggi' : r.meleset < .35 ? 'sedang' : 'rendah',
+        cadangan: Math.ceil(lebar), riwayat: pakai.length,
+      };
+    }
+    ix.simpanan.set(id, hasil);
+    return hasil;
+  }
+
+  /* Kebutuhan kumulatif dari besok sampai suatu tanggal, memakai laju bulan ini lalu laju prediksi. */
+  function butuhSampai(ix, p, sampai) {
+    const n = selisihHari(ix.hariIni, sampai);
+    if (n <= 0) return 0;
+    const sisaBulan = selisihHari(ix.hariIni, akhirBulan(ix.hariIni.slice(0, 7)));
+    return Math.min(n, sisaBulan) * p.lajuKini + Math.max(0, n - sisaBulan) * p.lajuDepan;
+  }
+
+  function rencana(ix, id) {
+    const o = ix.obat.get(id), p = prediksi(ix, id), batas = akhirBulan(p.bulan);
+    let terpakai = 0, berguna = 0;
+    const risiko = [];
+    for (const b of batchObat(ix, id)) {
+      if (b.sisa <= 0 || b.ed < ix.hariIni) continue;
+      const bisa = Math.min(b.sisa, Math.max(0, Math.floor(butuhSampai(ix, p, b.ed) - terpakai)));
+      terpakai += bisa;
+      berguna += b.ed >= batas ? b.sisa : bisa;
+      if (bisa < b.sisa) risiko.push({ batch: b, sisa: b.sisa - bisa });
+    }
+    const butuh = butuhSampai(ix, p, batas) + p.cadangan;
+    const kurang = Math.max(0, Math.ceil(butuh - berguna), (o.min || 0) - stokLayak(ix, id));
+    const isi = Math.max(1, o.isi || 1);
+    const pesan = kurang > 0 ? Math.ceil(kurang / isi) * isi : 0;
+    let habis = null;
+    if (p.lajuKini > 0 || p.lajuDepan > 0) {
+      const sisaBulan = selisihHari(ix.hariIni, akhirBulan(ix.hariIni.slice(0, 7)));
+      let r = berguna, hari = 0;
+      const bulanIni = sisaBulan * p.lajuKini;
+      if (r <= bulanIni) hari = p.lajuKini > 0 ? Math.floor(r / p.lajuKini) : 0;
+      else hari = p.lajuDepan > 0 ? sisaBulan + Math.floor((r - bulanIni) / p.lajuDepan) : 9999;
+      habis = Math.min(hari, 9999);
+    }
+    return { obat: o, p, stok: stokLayak(ix, id), butuh: Math.ceil(butuh), pesan, biaya: pesan * hppAkhir(ix, id), habis, risiko };
+  }
+
+  /* ---------- Keuangan ---------- */
+  function labaRugi(ix, ym) {
+    const j = ix.jualBulan.get(ym) || { kotor: 0, diskon: 0, omzet: 0, hpp: 0, n: 0 };
+    const biaya = new Map();
+    let totalBiaya = 0, susut = 0;
+    for (const b of ix.s.biaya) if (b.tgl.startsWith(ym)) { biaya.set(b.kategori, (biaya.get(b.kategori) || 0) + b.jumlah); totalBiaya += b.jumlah; }
+    for (const x of ix.s.sesuai) if (x.t.startsWith(ym)) susut += -x.qty * x.hpp - (x.kembali || 0);
+    const labaKotor = j.omzet - j.hpp;
+    const pajak = pajakTahun(ix, +ym.slice(0, 4)).bulan[+ym.slice(5, 7) - 1].pph;
+    return { ...j, labaKotor, biaya: [...biaya].sort((a, b) => b[1] - a[1]), totalBiaya, susut, pajak, labaBersih: labaKotor - totalBiaya - susut - pajak };
+  }
+
+  function arusKas(ix, ym) {
+    const s = ix.s, j = ix.jualBulan.get(ym);
+    const masuk = j ? j.omzet : 0;
+    const retur = s.sesuai.reduce((n, x) => n + (x.t.startsWith(ym) ? x.kembali || 0 : 0), 0);
+    const beli = s.masuk.reduce((n, m) => n + (m.lunas && m.lunas.startsWith(ym) ? m.total : 0), 0);
+    const biaya = s.biaya.reduce((n, b) => n + (b.tgl.startsWith(ym) ? b.jumlah : 0), 0);
+    const pajak = s.pajak.reduce((n, p) => n + (p.setor.startsWith(ym) ? p.jumlah : 0), 0);
+    return { masuk, retur, beli, biaya, pajak, selisih: masuk + retur - beli - biaya - pajak };
+  }
+
+  const nilaiStok = ix => ix.s.batch.reduce((n, b) => n + (b.ed >= ix.hariIni ? b.sisa * b.hpp : 0), 0);
+  const utang = ix => ix.s.masuk.filter(m => !m.lunas).sort((a, b) => a.tempo < b.tempo ? -1 : 1);
+
+  /* ---------- Pajak ----------
+     PPh Final 0,5% dari omzet bruto sebelum diskon. Orang pribadi: Rp500 juta pertama dalam setahun tidak kena.
+     Dasar: PP 55/2022 sebagaimana diubah PP 20/2026. */
+  const BATAS_PKP = 4.8e9;
+  function pajakTahun(ix, tahun) {
+    const set = ix.s.setelan, bebas = set.wp === 'badan' ? 0 : 500e6, tarif = .005;
+    const kini = ix.hariIni.slice(0, 7);
+    let kum = (set.omzetAwal && set.omzetAwal[tahun]) || 0;
+    const awal = kum, bulan = [];
+    for (let m = 1; m <= 12; m++) {
+      const ym = `${tahun}-${dua(m)}`, omzet = ix.jualBulan.get(ym)?.kotor || 0;
+      const sebelum = kum;
+      kum += omzet;
+      const kena = Math.max(0, kum - bebas) - Math.max(0, sebelum - bebas);
+      const setor = ix.s.pajak.find(p => p.id === ym) || null;
+      const tempo = `${geserBulan(ym, 1)}-15`;
+      const pph = Math.floor(kena * tarif);
+      const status = ym > kini ? 'nanti' : setor ? 'lunas' : pph === 0 ? (ym === kini ? 'jalan' : 'nihil') : ym === kini ? 'jalan' : ix.hariIni > tempo ? 'telat' : 'tagih';
+      bulan.push({ ym, omzet, kumulatif: kum, kena, pph, tempo, setor, status });
+    }
+    return { tahun, awal, bebas, bulan, omzet: kum, pph: bulan.reduce((n, b) => n + b.pph, 0), disetor: bulan.reduce((n, b) => n + (b.setor ? b.setor.jumlah : 0), 0) };
+  }
+
+  /* ---------- Terlaris ---------- */
+  function terlaris(ix, dari, sampai, urut = 'qty') {
+    const out = [];
+    for (const [id, m] of ix.jualObat) {
+      const r = { obat: ix.obat.get(id), qty: 0, omzet: 0, laba: 0 };
+      if (!r.obat) continue;
+      for (const [h, x] of m) if (h >= dari && h <= sampai) { r.qty += x.qty; r.omzet += x.omzet; r.laba += x.laba; }
+      if (r.qty > 0) out.push(r);
+    }
+    return out.sort((a, b) => b[urut] - a[urut]);
+  }
+  function macet(ix, hari = 60) {
+    const batas = tambahHari(ix.hariIni, -hari), out = [];
+    for (const o of ix.s.obat) {
+      const stok = stokLayak(ix, o.id);
+      if (!stok || (ix.masukPertama.get(o.id) || ix.hariIni) > batas) continue;
+      let akhir = null;
+      for (const h of (ix.jualObat.get(o.id) || new Map()).keys()) if (!akhir || h > akhir) akhir = h;
+      if (!akhir || akhir < batas) out.push({ obat: o, stok, akhir, nilai: batchObat(ix, o.id).reduce((n, b) => n + (b.ed >= ix.hariIni ? b.sisa * b.hpp : 0), 0) });
+    }
+    return out.sort((a, b) => b.nilai - a.nilai);
+  }
+
+  /* ---------- Yang perlu dikerjakan ---------- */
+  function tugas(ix) {
+    const out = [], s = ix.s, aktif = s.obat.filter(o => o.aktif !== false);
+    const mati = s.batch.filter(b => b.sisa > 0 && b.ed < ix.hariIni);
+    if (mati.length) out.push({ jenis: 'mati', tingkat: 'bahaya', n: mati.length, nilai: mati.reduce((n, b) => n + b.sisa * b.hpp, 0) });
+    const r = aktif.map(o => rencana(ix, o.id));
+    const kosong = r.filter(x => x.stok === 0 && x.p.lajuKini > 0);
+    if (kosong.length) out.push({ jenis: 'kosong', tingkat: 'bahaya', n: kosong.length, daftar: kosong });
+    const segera = r.filter(x => x.stok > 0 && x.habis != null && x.habis <= 7 && x.pesan > 0).sort((a, b) => a.habis - b.habis);
+    if (segera.length) out.push({ jenis: 'habis', tingkat: 'awas', n: segera.length, daftar: segera });
+    const u = utang(ix).filter(m => selisihHari(ix.hariIni, m.tempo) <= 7);
+    if (u.length) out.push({ jenis: 'utang', tingkat: u.some(m => m.tempo < ix.hariIni) ? 'bahaya' : 'awas', n: u.length, nilai: u.reduce((n, m) => n + m.total, 0), telat: u.filter(m => m.tempo < ix.hariIni).length });
+    const lalu = geserBulan(ix.hariIni.slice(0, 7), -1);
+    const pj = [...pajakTahun(ix, +ix.hariIni.slice(0, 4)).bulan, ...pajakTahun(ix, +ix.hariIni.slice(0, 4) - 1).bulan].filter(b => b.status === 'telat' || (b.status === 'tagih' && b.ym === lalu));
+    if (pj.length) out.push({ jenis: 'pajak', tingkat: pj.some(b => b.status === 'telat') ? 'bahaya' : 'awas', n: pj.length, nilai: pj.reduce((n, b) => n + b.pph, 0), bulan: pj });
+    const risiko = r.flatMap(x => x.risiko.filter(k => selisihHari(ix.hariIni, k.batch.ed) <= 90));
+    if (risiko.length) out.push({ jenis: 'risiko', tingkat: 'awas', n: risiko.length, nilai: risiko.reduce((n, k) => n + k.sisa * k.batch.hpp, 0) });
+    return out;
+  }
+
+  /* ---------- Tanya data: membaca kalimat, lalu menjawab dari catatan ---------- */
+  const jarakKata = (a, b) => {
+    if (Math.abs(a.length - b.length) > 1) return 9;
+    let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const c = [i];
+      for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      p = c;
+    }
+    return p[b.length];
+  };
+  const KATA_UMUM = new Set(['tablet', 'strip', 'botol', 'sirup', 'salep', 'krim', 'kapsul', 'obat', 'tetes', 'mata', 'yang', 'bulan', 'hari', 'stok', 'harga', 'untuk', 'tahun', 'minggu']);
+  function cariObat(ix, q) {
+    const kata = q.toLowerCase().split(/[^a-z0-9]+/).filter(k => k.length >= 3 && !KATA_UMUM.has(k));
+    let hasil = [], puncak = 0;
+    for (const o of ix.s.obat) {
+      const nm = o.nama.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      let skor = 0;
+      for (const k of kata) for (const n of nm) {
+        if (KATA_UMUM.has(n)) continue;
+        if (n === k) skor += /^\d+$/.test(k) ? 1 : 4;
+        else if (k.length >= 4 && n.startsWith(k)) skor += 3;
+        else if (k.length >= 6 && n.length >= 6 && jarakKata(k, n) <= 1) skor += 2;
+      }
+      if (skor > 1) { if (skor > puncak) { puncak = skor; hasil = [o]; } else if (skor === puncak) hasil.push(o); }
+    }
+    return hasil;
+  }
+  function bacaPeriode(q, hariIni) {
+    const kini = hariIni.slice(0, 7), th = +hariIni.slice(0, 4);
+    if (/hari ini|sekarang/.test(q)) return { dari: hariIni, sampai: hariIni, nama: 'hari ini' };
+    if (/kemarin/.test(q)) { const k = tambahHari(hariIni, -1); return { dari: k, sampai: k, nama: 'kemarin' }; }
+    if (/minggu ini|seminggu|7 hari/.test(q)) return { dari: tambahHari(hariIni, -6), sampai: hariIni, nama: '7 hari terakhir' };
+    if (/tahun lalu/.test(q)) return { dari: `${th - 1}-01-01`, sampai: `${th - 1}-12-31`, nama: `tahun ${th - 1}` };
+    if (/tahun ini|setahun/.test(q)) return { dari: `${th}-01-01`, sampai: hariIni, nama: `tahun ${th}` };
+    const bulan = ym => ({ ym, dari: ym + '-01', sampai: akhirBulan(ym), nama: namaBulan(ym) });
+    if (/bulan (lalu|kemarin)/.test(q)) return bulan(geserBulan(kini, -1));
+    if (/bulan depan/.test(q)) return bulan(geserBulan(kini, 1));
+    for (let i = 0; i < 12; i++) if (new RegExp(`\\b${BULAN[i].toLowerCase()}\\b`).test(q)) {
+      const y = q.match(/\b20\d\d\b/);
+      let ym = `${y ? y[0] : th}-${dua(i + 1)}`;
+      if (!y && ym > kini) ym = `${th - 1}-${dua(i + 1)}`;
+      return bulan(ym);
+    }
+    return /bulan ini/.test(q) ? bulan(kini) : null;
+  }
+
+  function tanya(ix, teks) {
+    const q = ' ' + teks.toLowerCase().replace(/[?!.]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    const kini = ix.hariIni.slice(0, 7), per = bacaPeriode(q, ix.hariIni), ob = cariObat(ix, q), o = ob[0];
+    const ada = re => re.test(q);
+    const aktif = ix.s.obat.filter(x => x.aktif !== false);
+    const jumlah = (n, x) => `${angka(n)} ${x.satuan}`;
+    const habisTeks = r => r.habis == null ? 'belum ada penjualan' : r.stok === 0 ? 'sudah kosong' : r.habis > 365 ? 'cukup lebih dari setahun' : `cukup sampai ${tglTeks(tambahHari(ix.hariIni, r.habis))}`;
+
+    if (ada(/kedalu|kadalu|daluwarsa|expired|expire|\bed\b|basi/)) {
+      let l = ix.s.batch.filter(b => b.sisa > 0 && (!o || ob.includes(ix.obat.get(b.obatId)))).sort((a, b) => a.ed < b.ed ? -1 : 1);
+      let judul;
+      if (o) judul = `Tanggal kedaluwarsa ${ob.length === 1 ? o.nama : 'obat yang cocok'}`;
+      else if (per && per.ym) { l = l.filter(b => b.ed >= per.dari && b.ed <= per.sampai); judul = `Kedaluwarsa pada ${per.nama}`; }
+      else { l = l.filter(b => b.ed <= tambahHari(ix.hariIni, 90)); judul = 'Sudah atau akan kedaluwarsa dalam 90 hari'; }
+      return { teks: l.length ? `${judul}: ${l.length} batch, nilai modal ${rp(l.reduce((n, b) => n + b.sisa * b.hpp, 0))}.` : `${judul}: tidak ada.`, baris: l.slice(0, 8).map(b => [`${ix.obat.get(b.obatId).nama}, batch ${b.no}`, `ED ${edTeks(b.ed)}, sisa ${angka(b.sisa)}`]), ke: 'kedaluwarsa' };
+    }
+    if (ada(/pajak|pph/)) {
+      const p = pajakTahun(ix, per ? +per.dari.slice(0, 4) : +kini.slice(0, 4));
+      if (per && per.ym) { const b = p.bulan[+per.ym.slice(5, 7) - 1]; return { teks: `PPh Final ${per.nama}: ${rp(b.pph)} dari omzet ${rp(b.omzet)}. Batas setor ${tglTeks(b.tempo)}.`, baris: [], ke: 'pajak' }; }
+      return { teks: `PPh Final ${p.tahun} sejauh ini ${rp(p.pph)}, sudah disetor ${rp(p.disetor)}. Omzet ${rp(p.omzet)}.`, baris: p.bulan.filter(b => b.pph > 0).map(b => [namaBulan(b.ym), rp(b.pph)]), ke: 'pajak' };
+    }
+    if (ada(/utang|hutang|jatuh tempo|tagihan|faktur/)) {
+      const u = utang(ix);
+      return { teks: u.length ? `Ada ${u.length} faktur belum dibayar, total ${rp(u.reduce((n, m) => n + m.total, 0))}.` : 'Tidak ada faktur PBF yang belum dibayar.', baris: u.slice(0, 8).map(m => [`${m.pbf}, ${m.no}`, `${rp(m.total)}, tempo ${tglTeks(m.tempo)}`]), ke: 'keuangan-utang' };
+    }
+    if (ada(/tidak laku|nggak laku|gak laku|macet|lambat|mengendap/)) {
+      const m = macet(ix);
+      return { teks: m.length ? `${m.length} obat tidak terjual sama sekali dalam 60 hari, modal mengendap ${rp(m.reduce((n, x) => n + x.nilai, 0))}.` : 'Semua obat yang ada stoknya terjual dalam 60 hari terakhir.', baris: m.slice(0, 8).map(x => [x.obat.nama, `sisa ${jumlah(x.stok, x.obat)}`]), ke: 'terlaris' };
+    }
+    if (ada(/laba|untung|rugi|profit/)) {
+      const ym = per?.ym || kini, l = labaRugi(ix, ym);
+      return { teks: `Laba bersih ${namaBulan(ym)}: ${rp(l.labaBersih)}.`, baris: [['Penjualan', rp(l.omzet)], ['Modal obat terjual', rp(l.hpp)], ['Biaya operasional', rp(l.totalBiaya)], ['Obat rusak, musnah, retur', rp(l.susut)], ['PPh Final', rp(l.pajak)]], ke: 'keuangan' };
+    }
+    if (ada(/laris|laku|paling banyak|paling dibutuhkan|favorit|terbanyak/)) {
+      const p = per && per.dari <= ix.hariIni ? per : { dari: tambahHari(ix.hariIni, -29), sampai: ix.hariIni, nama: '30 hari terakhir' };
+      const t = terlaris(ix, p.dari, p.sampai);
+      return { teks: t.length ? `Paling banyak terjual ${p.nama}: ${t[0].obat.nama}, ${jumlah(t[0].qty, t[0].obat)}.` : `Belum ada penjualan ${p.nama}.`, baris: t.slice(0, 8).map(x => [x.obat.nama, jumlah(x.qty, x.obat)]), ke: 'terlaris' };
+    }
+    if (!o && ada(/pesan|order|restok|beli apa|menipis|habis|kosong|kurang|belanja/)) {
+      const r = aktif.map(x => rencana(ix, x.id)).filter(x => x.pesan > 0).sort((a, b) => (a.habis ?? 9e3) - (b.habis ?? 9e3));
+      return { teks: r.length ? `${r.length} obat perlu dipesan untuk kebutuhan sampai akhir ${namaBulan(geserBulan(kini, 1))}, perkiraan ${rp(r.reduce((n, x) => n + x.biaya, 0))}.` : 'Stok cukup sampai akhir bulan depan. Belum perlu pesan.', baris: r.slice(0, 8).map(x => [x.obat.nama, `pesan ${jumlah(x.pesan, x.obat)}, ${habisTeks(x)}`]), ke: 'prediksi' };
+    }
+    if (ada(/prediksi|perkiraan|ramal|butuh|bulan depan/) || (o && ada(/pesan|order|habis/))) {
+      if (o) {
+        const l = ob.slice(0, 6).map(x => rencana(ix, x.id)), r = l[0];
+        if (l.length === 1 && r.p.yakin === 'belum') return { teks: `${o.nama}: belum bisa diprediksi, ${r.p.terjual ? 'catatan penjualannya belum dua minggu' : 'belum pernah terjual'}. Stok ${jumlah(r.stok, o)}.`, baris: [], ke: `obat-${o.id}` };
+        if (l.length === 1) return { teks: `${o.nama}: perkiraan terjual ${namaBulan(r.p.bulan)} sekitar ${jumlah(r.p.qty, o)} (antara ${angka(r.p.bawah)} dan ${angka(r.p.atas)}). Stok ${jumlah(r.stok, o)}, ${habisTeks(r)}. ${r.pesan ? `Saran pesan ${jumlah(r.pesan, o)}.` : 'Belum perlu pesan.'}`, baris: [], ke: `obat-${o.id}` };
+        return { teks: `Perkiraan kebutuhan ${namaBulan(r.p.bulan)}:`, baris: l.map(x => [x.obat.nama, `${jumlah(x.p.qty, x.obat)}, stok ${angka(x.stok)}`]), ke: 'prediksi' };
+      }
+      const r = aktif.map(x => rencana(ix, x.id)).filter(x => x.p.qty > 0).sort((a, b) => b.p.qty - a.p.qty);
+      return { teks: r.length ? `Perkiraan paling banyak dibutuhkan ${namaBulan(geserBulan(kini, 1))}: ${r[0].obat.nama}, sekitar ${jumlah(r[0].p.qty, r[0].obat)}.` : 'Belum cukup catatan penjualan untuk membuat prediksi.', baris: r.slice(0, 8).map(x => [x.obat.nama, jumlah(x.p.qty, x.obat)]), ke: 'prediksi' };
+    }
+    if (ada(/pengeluaran|biaya/)) {
+      const ym = per?.ym || kini, l = labaRugi(ix, ym);
+      return { teks: `Biaya operasional ${namaBulan(ym)}: ${rp(l.totalBiaya)}.`, baris: l.biaya.map(b => [b[0], rp(b[1])]), ke: 'keuangan-biaya' };
+    }
+    if (ada(/omzet|omset|penjualan|pendapatan|pemasukan|terjual/)) {
+      const p = per || { dari: kini + '-01', sampai: ix.hariIni, nama: namaBulan(kini) };
+      if (o) {
+        const l = terlaris(ix, p.dari, p.sampai).filter(x => ob.includes(x.obat));
+        return { teks: l.length ? `Terjual ${p.nama}:` : `${o.nama} belum terjual ${p.nama}.`, baris: l.map(x => [x.obat.nama, `${jumlah(x.qty, x.obat)}, ${rp(x.omzet)}`]), ke: 'terlaris' };
+      }
+      let t = 0, n = 0;
+      for (const [h, x] of ix.jualHari) if (h >= p.dari && h <= p.sampai) { t += x.omzet; n += x.n; }
+      return { teks: `Penjualan ${p.nama}: ${rp(t)} dari ${angka(n)} transaksi.`, baris: [], ke: 'keuangan-penjualan' };
+    }
+    if (o) {
+      const l = ob.slice(0, 8).map(x => rencana(ix, x.id));
+      if (l.length === 1) return { teks: `${o.nama}: stok ${jumlah(l[0].stok, o)}, harga ${rp(o.harga)} per ${o.satuan}, ${habisTeks(l[0])}.${o.rak ? ` Ada di rak ${o.rak}.` : ''}`, baris: [], ke: `obat-${o.id}` };
+      return { teks: `Ada ${ob.length} obat yang cocok:`, baris: l.map(x => [x.obat.nama, `stok ${angka(x.stok)}, ${rp(x.obat.harga)}`]), ke: 'obat' };
+    }
+    return { teks: 'Pertanyaan itu belum bisa saya baca. Coba sebut nama obat, atau pakai kata seperti stok, pesan, kedaluwarsa, laba, pajak, utang, laris.', baris: [], ke: null };
+  }
+
+  /* ---------- Impor dari Excel (CSV atau hasil tempel) ---------- */
+  function pecahTabel(teks) {
+    const t = teks.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+    if (!t) return [];
+    const awal = t.split('\n')[0], pisah = awal.includes('\t') ? '\t' : awal.split(';').length > awal.split(',').length ? ';' : ',';
+    const baris = [];
+    let sel = '', b = [], kutip = false;
+    for (let i = 0; i <= t.length; i++) {
+      const c = t[i];
+      if (kutip) { if (c === '"') { if (t[i + 1] === '"') { sel += '"'; i++; } else kutip = false; } else if (c === undefined) { b.push(sel.trim()); baris.push(b); } else sel += c; }
+      else if (c === '"' && !sel.trim()) { kutip = true; sel = ''; }
+      else if (c === pisah) { b.push(sel.trim()); sel = ''; }
+      else if (c === '\n' || c === undefined) { b.push(sel.trim()); if (b.some(Boolean)) baris.push(b); b = []; sel = ''; }
+      else sel += c;
+    }
+    return baris;
+  }
+  const KOLOM_IMPOR = {
+    nama: ['nama', 'nama obat', 'obat', 'produk', 'nama barang', 'nama produk'], golongan: ['golongan', 'jenis'], satuan: ['satuan', 'unit'],
+    isi: ['isi per box', 'isi', 'isi box'], harga: ['harga jual', 'harga', 'hj'], hpp: ['harga beli', 'modal', 'hpp', 'harga modal'],
+    stok: ['stok', 'jumlah', 'qty', 'stock'], batch: ['no batch', 'batch', 'nomor batch'], ed: ['kedaluwarsa', 'ed', 'kadaluarsa', 'kadaluwarsa', 'kedaluarsa', 'expired', 'exp', 'tanggal kedaluwarsa'],
+    min: ['stok minimum', 'stok min', 'min'], rak: ['rak', 'lokasi'], barcode: ['barcode', 'kode'],
+  };
+  const bacaGolongan = v => {
+    const g = String(v || '').toLowerCase().replace(/^obat\s+/, '').replace(/[^a-z]+/g, ' ').trim();
+    if (!g) return 'belum';
+    if (/terbatas/.test(g)) return 'bebas-terbatas';
+    if (/^bebas|^b$|^otc$/.test(g)) return 'bebas';
+    if (/keras|^k$|^g$/.test(g)) return 'keras';
+    if (/psikotropi/.test(g)) return 'psikotropika';
+    if (/narkoti/.test(g)) return 'narkotika';
+    if (/herbal|jamu|fitofarmaka|oht/.test(g)) return 'herbal';
+    if (/alkes|alat|bmhp/.test(g)) return 'alkes';
+    return null;
+  };
+  function bacaImpor(teks) {
+    const t = pecahTabel(teks);
+    if (t.length < 2) return { salah: 'Tabelnya kosong. Baris pertama harus judul kolom, lalu satu obat per baris.', baris: [] };
+    const judul = t[0].map(x => x.toLowerCase().replace(/[^a-z]+/g, ' ').trim()), kol = {};
+    for (const k in KOLOM_IMPOR) { const i = judul.findIndex(j => KOLOM_IMPOR[k].includes(j)); if (i >= 0) kol[k] = i; }
+    if (kol.nama == null || kol.harga == null) return { salah: 'Kolom "Nama obat" dan "Harga jual" harus ada di baris pertama.', baris: [] };
+    const baris = t.slice(1).map((r, i) => {
+      const v = k => (kol[k] == null ? '' : r[kol[k]] || ''), salah = [];
+      const bil = (k, nama, bawaan) => { if (!v(k)) return bawaan; const n = bacaAngka(v(k)); if (Number.isNaN(n) || n < 0) { salah.push(`${nama} "${v(k)}" bukan angka`); return 0; } return n; };
+      const d = { nama: v('nama'), golongan: bacaGolongan(v('golongan')), satuan: v('satuan').toLowerCase() || 'strip', isi: bil('isi', 'isi per box', 1) || 1, harga: bil('harga', 'harga jual', 0), hpp: bil('hpp', 'harga beli', 0), stok: bil('stok', 'stok', 0), batch: v('batch') || 'AWAL', ed: null, min: bil('min', 'stok minimum', 0), rak: v('rak'), barcode: v('barcode') };
+      if (!d.nama) salah.push('nama obat kosong');
+      if (!d.golongan) salah.push(`golongan "${v('golongan')}" tidak dikenal`);
+      if (!d.harga && !salah.length) salah.push('harga jual kosong');
+      if (!Number.isInteger(d.stok)) salah.push('stok harus bilangan bulat');
+      if (v('ed')) { d.ed = bacaED(v('ed')); if (!d.ed) salah.push(`tanggal kedaluwarsa "${v('ed')}" tidak terbaca`); }
+      else if (d.stok > 0) salah.push('ada stok tetapi tanggal kedaluwarsa kosong');
+      return { no: i + 2, data: d, salah };
+    });
+    return { salah: null, baris };
+  }
+
+  return {
+    pecahTabel, bacaImpor,
+    BULAN, tgl, waktu, tambahHari, selisihHari, hariDalamBulan, akhirBulan, geserBulan, jarakBulan, namaBulan, bulanPendek, tglTeks, edTeks,
+    bacaAngka, bacaED, angka, rp, rpPendek, bangunIndeks, batchObat, stokLayak, stokMati, hppAkhir, ambilFEFO, kartuStok, rekapBulan, JENIS_SESUAI,
+    ramal, prediksi, rencana, labaRugi, arusKas, nilaiStok, utang, BATAS_PKP, pajakTahun, terlaris, macet, tugas, cariObat, tanya,
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Inti;
+</script>
+<script>
+/* Data contoh: apotek rekaan dengan 16 bulan transaksi, supaya semua halaman langsung ada isinya.
+   Harga, PBF, dokter, dan pasien di sini karangan. Angka acaknya tetap, jadi hasilnya sama setiap kali dibuat. */
+const Contoh = (() => {
+  'use strict';
+  const I = typeof Inti !== 'undefined' ? Inti : require('./inti.js');
+
+  /* nama, golongan, satuan, isi per box, harga jual, modal, laju per hari, musim, tren per bulan, rak */
+  const DAFTAR = [
+    ['Paracetamol 500 mg', 'bebas', 'strip', 10, 5000, 3600, 9, 'hujan', 1.005, 'A1'],
+    ['Paracetamol sirup 60 ml', 'bebas', 'botol', 1, 12000, 8900, 2.2, 'hujan', 1, 'A1'],
+    ['Ibuprofen 400 mg', 'bebas-terbatas', 'strip', 10, 8000, 5900, 3, 'rata', 1.01, 'A1'],
+    ['Asam mefenamat 500 mg', 'keras', 'strip', 10, 7000, 4900, 5, 'rata', 1, 'C1'],
+    ['Natrium diklofenak 50 mg', 'keras', 'strip', 5, 8500, 6100, 2.4, 'rata', 1, 'C1'],
+    ['Antasida tablet kunyah', 'bebas', 'strip', 10, 6000, 4300, 4.2, 'puasa', 1, 'A2'],
+    ['Antasida suspensi 60 ml', 'bebas', 'botol', 1, 14000, 10300, 1.4, 'puasa', 1, 'A2'],
+    ['Omeprazole 20 mg', 'keras', 'strip', 3, 15000, 10800, 2.8, 'puasa', 1.02, 'C1'],
+    ['Lansoprazole 30 mg', 'keras', 'strip', 2, 18000, 13200, 1.5, 'puasa', 1.015, 'C1'],
+    ['Domperidone 10 mg', 'keras', 'strip', 10, 9000, 6500, 1.6, 'rata', 1, 'C1'],
+    ['Loperamide 2 mg', 'keras', 'strip', 10, 6000, 4100, .5, 'pancaroba', 1, 'C2'],
+    ['Oralit sachet', 'bebas', 'sachet', 25, 1500, 900, 6, 'pancaroba', 1, 'A2'],
+    ['Attapulgite 600 mg', 'bebas', 'strip', 10, 9500, 6900, 1.3, 'pancaroba', 1, 'A2'],
+    ['CTM 4 mg', 'bebas-terbatas', 'strip', 10, 4000, 2600, 4, 'hujan', .995, 'B1'],
+    ['Cetirizine 10 mg', 'bebas-terbatas', 'strip', 5, 10000, 7000, 3.6, 'hujan', 1.015, 'B1'],
+    ['Loratadine 10 mg', 'bebas-terbatas', 'strip', 5, 11000, 7900, 1.3, 'hujan', 1.01, 'B1'],
+    ['Ambroxol 30 mg', 'bebas-terbatas', 'strip', 10, 7500, 5200, 4, 'hujan', 1, 'B2'],
+    ['OBH sirup 100 ml', 'bebas-terbatas', 'botol', 1, 17500, 13000, 2.7, 'hujan', 1, 'B2'],
+    ['Obat flu kombinasi', 'bebas-terbatas', 'strip', 25, 5500, 4000, 8, 'hujan', 1.005, 'B2'],
+    ['Dexamethasone 0,5 mg', 'keras', 'strip', 10, 5000, 3300, 2.6, 'rata', 1, 'C2'],
+    ['Methylprednisolone 4 mg', 'keras', 'strip', 10, 14000, 9900, 1.7, 'hujan', 1, 'C2'],
+    ['Amoxicillin 500 mg', 'keras', 'strip', 10, 9000, 6400, 5.5, 'hujan', 1, 'C2'],
+    ['Cefadroxil 500 mg', 'keras', 'strip', 5, 16000, 11600, 1.9, 'hujan', 1.01, 'C2'],
+    ['Ciprofloxacin 500 mg', 'keras', 'strip', 5, 13000, 9300, 1.4, 'rata', 1, 'C2'],
+    ['Amlodipine 5 mg', 'keras', 'strip', 10, 9000, 5900, 5, 'rata', 1.025, 'C3'],
+    ['Amlodipine 10 mg', 'keras', 'strip', 10, 12000, 8000, 3.2, 'rata', 1.025, 'C3'],
+    ['Captopril 25 mg', 'keras', 'strip', 10, 6000, 3900, 2.2, 'rata', .975, 'C3'],
+    ['Metformin 500 mg', 'keras', 'strip', 10, 7000, 4600, 5.2, 'rata', 1.02, 'C3'],
+    ['Glimepiride 2 mg', 'keras', 'strip', 5, 13500, 9400, 2.1, 'rata', 1.02, 'C3'],
+    ['Simvastatin 20 mg', 'keras', 'strip', 10, 11000, 7300, 2.7, 'rata', 1.015, 'C3'],
+    ['Allopurinol 100 mg', 'keras', 'strip', 10, 6500, 4300, 3, 'rata', 1.01, 'C3'],
+    ['Asam folat 1 mg', 'bebas', 'strip', 10, 5500, 3700, 1.4, 'rata', 1, 'A3'],
+    ['Vitamin C 500 mg', 'bebas', 'strip', 10, 8000, 5600, 4.5, 'hujan', 1, 'A3'],
+    ['Vitamin B kompleks', 'bebas', 'strip', 10, 6000, 4000, 4, 'rata', 1, 'A3'],
+    ['Zinc 20 mg', 'bebas', 'strip', 10, 9000, 6200, 1.1, 'pancaroba', 1, 'A3'],
+    ['Minyak kayu putih 60 ml', 'bebas', 'botol', 1, 26000, 20500, 2.4, 'hujan', 1, 'D1'],
+    ['Povidone iodine 30 ml', 'bebas', 'botol', 1, 11000, 7800, 1.2, 'rata', 1, 'D1'],
+    ['Gentamicin salep 5 g', 'keras', 'tube', 1, 9000, 6200, .7, 'rata', 1, 'C4'],
+    ['Ketoconazole krim 10 g', 'keras', 'tube', 1, 12500, 8800, .8, 'hujan', 1, 'C4'],
+    ['Tetes mata kloramfenikol', 'keras', 'botol', 1, 14500, 10300, .6, 'rata', 1, 'C4'],
+    ['Jamu masuk angin sachet', 'herbal', 'sachet', 12, 4500, 3400, 9, 'hujan', 1, 'D2'],
+    ['Masker medis', 'alkes', 'box', 1, 25000, 17500, 1, 'hujan', .98, 'D3'],
+    ['Kasa steril', 'alkes', 'box', 1, 13000, 9000, .7, 'rata', 1, 'D3'],
+    ['Diazepam 2 mg', 'psikotropika', 'strip', 10, 8000, 5400, .22, 'rata', 1, 'Lemari khusus'],
+    ['Codeine 10 mg', 'narkotika', 'strip', 10, 22000, 16000, .12, 'rata', 1, 'Lemari khusus'],
+  ];
+  const MUSIM = {
+    rata: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    hujan: [1.35, 1.3, 1.15, 1, .9, .8, .78, .78, .85, 1, 1.2, 1.35],
+    pancaroba: [1, .95, 1.25, 1.4, 1.1, .8, .75, .8, 1, 1.35, 1.3, 1.05],
+    puasa: [1, 1.35, 1.4, 1.05, 1, .95, .95, .95, 1, 1, 1, 1],
+  };
+  const PBF = ['PBF Contoh A', 'PBF Contoh B', 'PBF Contoh C'];
+
+  function acak(benih) {
+    return () => {
+      benih = (benih + 0x6D2B79F5) | 0;
+      let t = Math.imul(benih ^ (benih >>> 15), 1 | benih);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buat(sekarang) {
+    const r = acak(7331), hariIni = I.tgl(sekarang), jamKini = I.waktu(sekarang).slice(11);
+    const poisson = l => { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= r(); } while (p > L); return k - 1; };
+    const bulat = (a, b) => a + Math.floor(r() * (b - a + 1));
+    const s = { setelan: null, obat: [], batch: [], jual: [], masuk: [], sesuai: [], biaya: [], pajak: [] };
+    const mulai = I.geserBulan(hariIni.slice(0, 7), -15) + '-01';
+    const punya = new Map();
+    let nb = 0, nf = 0;
+
+    DAFTAR.forEach(([nama, golongan, satuan, isi, harga], i) => {
+      const id = 'c' + String(i + 1).padStart(2, '0');
+      s.obat.push({ id, nama, golongan, satuan, isi, harga, min: 0, rak: DAFTAR[i][9], barcode: '', aktif: true });
+      punya.set(id, []);
+    });
+    const tambahBatch = (o, i, tgl, qty, ed, masukId) => {
+      const b = { id: 'cb' + (++nb), obatId: o.id, no: `${o.nama.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase()}${tgl.slice(2, 4)}${tgl.slice(5, 7)}${String(nb % 100).padStart(2, '0')}`, ed, hpp: DAFTAR[i][5], awal: qty, sisa: qty, masukId: masukId || null, tgl };
+      s.batch.push(b); punya.get(o.id).push(b);
+      return b;
+    };
+    const laju = (i, ym) => {
+      const [, , , , , , dasar, musim, tren] = DAFTAR[i];
+      return dasar * 1.7 * MUSIM[musim][+ym.slice(5, 7) - 1] * tren ** I.jarakBulan(mulai.slice(0, 7), ym);
+    };
+    const kotak = (n, isi) => Math.max(isi, Math.ceil(n / isi) * isi);
+    const faktur = (tgl, baris) => {
+      if (!baris.length) return;
+      const pbf = PBF[nf % 3], id = 'cf' + (++nf), tempo = I.tambahHari(tgl, 30);
+      const items = baris.map(({ i, qty, ed }) => {
+        const o = s.obat[i], b = tambahBatch(o, i, tgl, qty, ed, id);
+        return { obatId: o.id, nama: o.nama, batchId: b.id, batch: b.no, ed, qty, hpp: b.hpp, total: qty * b.hpp };
+      });
+      s.masuk.push({ id, no: `F${tgl.slice(2, 4)}${tgl.slice(5, 7)}-${String(100 + nf)}`, pbf, tgl, items, total: items.reduce((n, x) => n + x.total, 0), ppn: Math.round(items.reduce((n, x) => n + x.total, 0) * 11 / 111), tempo, lunas: I.tambahHari(tempo, -2) <= hariIni ? I.tambahHari(tempo, -2) : null });
+    };
+
+    s.obat.forEach((o, i) => tambahBatch(o, i, mulai, kotak(laju(i, mulai.slice(0, 7)) * 32 + 2, o.isi), I.akhirBulan(I.geserBulan(mulai.slice(0, 7), bulat(18, 26)))));
+
+    let nj = 0, dow = new Date(+mulai.slice(0, 4), +mulai.slice(5, 7) - 1, 1).getDay();
+    const akhirPesan = I.tambahHari(hariIni, -13), titipan = I.tambahHari(hariIni, -25);
+    const SEPI = { 10: 90, 37: 50, 38: 130, 39: 60 };
+    for (let h = mulai; h <= hariIni; h = I.tambahHari(h, 1), dow = (dow + 1) % 7) {
+      const ym = h.slice(0, 7);
+      if (dow === 1 && h < akhirPesan) {
+        const baris = [];
+        s.obat.forEach((o, i) => {
+          const l = laju(i, ym), stok = punya.get(o.id).reduce((n, b) => n + (b.ed >= h ? b.sisa : 0), 0);
+          if (stok < l * 16 + 1) baris.push({ i, qty: kotak(l * 34 + 3, o.isi), ed: I.akhirBulan(I.geserBulan(ym, bulat(14, 28))) });
+        });
+        for (let k = 0; k < baris.length; k += 12) faktur(h, baris.slice(k, k + 12));
+      }
+      /* Kiriman obat lambat jual dengan sisa umur pendek, supaya halaman kedaluwarsa ada contohnya. */
+      if (h === titipan) faktur(h, Object.entries(SEPI).map(([i, qty], k) => ({ i: +i, qty: kotak(qty, s.obat[i].isi), ed: I.tambahHari(hariIni, [38, -6, 71, 24][k]) })));
+
+      let baris = [];
+      s.obat.forEach((o, i) => {
+        const rataQty = o.golongan === 'psikotropika' || o.golongan === 'narkotika' ? 1 : 2.55;
+        const n = poisson(laju(i, ym) * (dow === 0 ? .7 : 1.05) / rataQty);
+        for (let k = 0; k < n; k++) baris.push({ i, qty: rataQty === 1 ? 1 : [1, 1, 1, 2, 2, 2, 3, 3, 4, 5][bulat(0, 9)], u: r() });
+      });
+      baris.sort((a, b) => a.u - b.u);
+      const hari = [];
+      while (baris.length) {
+        const ambil = baris.splice(0, [1, 1, 2, 2, 3, 3, 3, 4][bulat(0, 7)]), gabung = new Map();
+        for (const x of ambil) gabung.set(x.i, (gabung.get(x.i) || 0) + x.qty);
+        hari.push({ jam: `${String(bulat(7, 20)).padStart(2, '0')}:${String(bulat(0, 59)).padStart(2, '0')}`, gabung });
+      }
+      hari.sort((a, b) => a.jam < b.jam ? -1 : 1);
+      let urut = 0;
+      for (const { jam, gabung } of hari) {
+        if (h === hariIni && jam > jamKini) break;
+        const items = [];
+        let resep = null;
+        for (const [i, minta] of gabung) {
+          const o = s.obat[i], ada = punya.get(o.id).reduce((n, b) => n + (b.ed >= h ? b.sisa : 0), 0), qty = Math.min(minta, ada);
+          if (!qty) continue;
+          const { alok } = I.ambilFEFO(punya.get(o.id), qty, h);
+          for (const a of alok) s.batch[+a.batchId.slice(2) - 1].sisa -= a.qty;
+          items.push({ obatId: o.id, nama: o.nama, satuan: o.satuan, qty, harga: o.harga, alok });
+          if (o.golongan === 'keras' && !resep) resep = r() < .5 ? { dasar: 'resep', no: `R${100 + bulat(1, 800)}`, dokter: 'dr. Contoh', pasien: 'Pasien contoh' } : { dasar: 'owa', no: '', dokter: '', pasien: '' };
+          if (o.golongan === 'psikotropika' || o.golongan === 'narkotika') resep = { dasar: 'resep', no: `R${100 + bulat(1, 800)}`, dokter: 'dr. Contoh', pasien: 'Pasien contoh' };
+        }
+        if (!items.length) continue;
+        const kotor = items.reduce((n, x) => n + x.qty * x.harga, 0), diskon = r() < .03 ? Math.round(kotor * .05 / 500) * 500 : 0;
+        const total = kotor - diskon, m = r(), metode = m < .7 ? 'tunai' : m < .93 ? 'qris' : 'transfer';
+        s.jual.push({ id: 'cj' + (++nj), no: `${h.slice(2, 4)}${h.slice(5, 7)}${h.slice(8, 10)}-${String(++urut).padStart(3, '0')}`, t: `${h}T${jam}`, items, diskon, total, bayar: metode === 'tunai' ? Math.ceil(total / 5000) * 5000 : total, metode, resep, batal: false });
+      }
+      if (h.endsWith('-25')) s.biaya.push({ id: 'cg' + h, tgl: h, kategori: 'Gaji', ket: '3 karyawan', jumlah: 6600000 });
+      if (h.endsWith('-10')) {
+        s.biaya.push({ id: 'cl' + h, tgl: h, kategori: 'Listrik dan air', ket: '', jumlah: 480000 + bulat(0, 14) * 10000 });
+        s.biaya.push({ id: 'ci' + h, tgl: h, kategori: 'Internet dan pulsa', ket: '', jumlah: 325000 });
+      }
+      if (h.endsWith('-05')) s.biaya.push({ id: 'cp' + h, tgl: h, kategori: 'Perlengkapan', ket: 'Etiket, plastik, kertas struk', jumlah: 150000 + bulat(0, 12) * 10000 });
+    }
+
+    s.setelan = { id: 'setelan', contoh: true, nama: 'Apotek Contoh', alamat: 'Sumenep, Madura', telp: '', sia: '', apoteker: '', sipa: '', wp: 'op', untung: 30, omzetAwal: {}, cadangan: null, catatanStruk: 'Semoga lekas sembuh.' };
+
+    const ix = I.bangunIndeks(s, hariIni);
+    for (const y of [+mulai.slice(0, 4), +hariIni.slice(0, 4)].filter((x, i, a) => a.indexOf(x) === i)) for (const b of I.pajakTahun(ix, y).bulan) {
+      if (b.pph > 0 && b.tempo <= hariIni && b.ym < hariIni.slice(0, 7)) s.pajak.push({ id: b.ym, setor: I.tambahHari(b.tempo, -3), jumlah: b.pph, ntpn: '' });
+    }
+    return s;
+  }
+  return { buat };
+})();
+if (typeof module !== 'undefined') module.exports = Contoh;
+</script>
+<script>
+/* Tampilan dan penyimpanan. Semua hitungan ada di inti.js. */
+(() => {
+  'use strict';
+  const { rp, rpPendek, angka, tglTeks, edTeks, namaBulan, bulanPendek, geserBulan, tambahHari, selisihHari, bacaAngka, bacaED } = Inti;
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hariIni = () => Inti.tgl(new Date()), kini = () => hariIni().slice(0, 7);
+  const idBaru = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  /* Di dalam halaman web lain (tautan coba), browser melarang cetak dan unduh langsung. */
+  const TERBENAM = (() => { try { return window.self !== window.top; } catch { return true; } })();
+
+  const GOL = { bebas: 'Obat bebas', 'bebas-terbatas': 'Obat bebas terbatas', keras: 'Obat keras', psikotropika: 'Psikotropika', narkotika: 'Narkotika', herbal: 'Jamu dan herbal', alkes: 'Alat kesehatan', belum: 'Belum digolongkan' };
+  const KHUSUS = g => g === 'psikotropika' || g === 'narkotika';
+  const METODE_BAYAR = { tunai: 'Tunai', qris: 'QRIS', transfer: 'Transfer' };
+  const KATEGORI_BIAYA = ['Gaji', 'Sewa', 'Listrik dan air', 'Internet dan pulsa', 'Perlengkapan', 'Perbaikan', 'Transportasi', 'Lainnya'];
+
+  /* Tanda golongan mengikuti lingkaran yang tercetak di kemasan obat Indonesia. */
+  function tanda(g, u = 20) {
+    const isi = {
+      bebas: '<circle cx="12" cy="12" r="10" fill="#1f9d45" stroke="#111" stroke-width="2"/>',
+      'bebas-terbatas': '<circle cx="12" cy="12" r="10" fill="#1f63c9" stroke="#111" stroke-width="2"/>',
+      keras: '<circle cx="12" cy="12" r="10" fill="#d8261c" stroke="#111" stroke-width="2"/><path d="M9 6.5v11M15.5 6.5 9.4 12l6.1 5.5" fill="none" stroke="#111" stroke-width="2.4"/>',
+      narkotika: '<circle cx="12" cy="12" r="10" fill="#fff" stroke="#d8261c" stroke-width="2.4"/><path d="M12 4v16M4 12h16" stroke="#d8261c" stroke-width="4"/>',
+      herbal: '<circle cx="12" cy="12" r="10" fill="#fff" stroke="#1f9d45" stroke-width="2.4"/><path d="M12 19V9m0 4c-4 0-5-2-5-5 3 0 5 2 5 5Zm0-2c0-3 2-5 5-5 0 3-1 5-5 5Z" fill="#1f9d45" stroke="#1f9d45"/>',
+      alkes: '<rect x="2" y="2" width="20" height="20" rx="3" fill="#fff" stroke="#111" stroke-width="2"/><path d="M12 7v10M7 12h10" stroke="#111" stroke-width="2.6"/>',
+      belum: '<circle cx="12" cy="12" r="10" fill="#fff" stroke="#111" stroke-width="2" stroke-dasharray="3 3"/>',
+    };
+    return `<svg width="${u}" height="${u}" viewBox="0 0 24 24" role="img" aria-label="${GOL[g] || GOL.belum}"><title>${GOL[g] || GOL.belum}</title>${isi[g === 'psikotropika' ? 'keras' : g] || isi.belum}</svg>`;
+  }
+
+  /* ---------- Penyimpanan: IndexedDB di komputer ini ---------- */
+  const TABEL = ['obat', 'batch', 'jual', 'masuk', 'sesuai', 'biaya', 'pajak'];
+  let S = null, I_ = null;
+  const DB = (() => {
+    let db = null, rev = 0;
+    const janji = r => new Promise((ya, tidak) => { r.onsuccess = () => ya(r.result); r.onerror = () => tidak(r.error); });
+    return {
+      get memori() { return !db; },
+      async buka() {
+        try {
+          db = await new Promise((ya, tidak) => {
+            const r = indexedDB.open('aplikasi-apotek', 1);
+            r.onupgradeneeded = () => { for (const t of [...TABEL, 'meta']) r.result.createObjectStore(t, { keyPath: 'id' }); };
+            r.onsuccess = () => ya(r.result); r.onerror = () => tidak(r.error); r.onblocked = () => tidak(new Error('terkunci'));
+          });
+          db.onversionchange = () => db.close();
+        } catch { db = null; }
+      },
+      async muat() {
+        if (!db) return S;
+        const tx = db.transaction([...TABEL, 'meta']), hasil = {};
+        const semua = TABEL.map(t => janji(tx.objectStore(t).getAll()).then(v => { hasil[t] = v; }));
+        const [set, r] = await Promise.all([janji(tx.objectStore('meta').get('setelan')), janji(tx.objectStore('meta').get('rev')), ...semua]);
+        rev = r ? r.n : 0;
+        hasil.jual.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
+        hasil.setelan = set || null;
+        return hasil.setelan ? hasil : null;
+      },
+      /* Satu perubahan = satu transaksi: tersimpan semua atau tidak sama sekali.
+         Nomor revisi mencegah dua jendela yang terbuka bersamaan saling menimpa stok. */
+      tulis(u) {
+        if (!db) return Promise.resolve();
+        return new Promise((ya, tidak) => {
+          const tx = db.transaction([...TABEL, 'meta'], 'readwrite'), meta = tx.objectStore('meta');
+          let bentrok = false;
+          tx.oncomplete = () => { rev++; ya(); };
+          tx.onerror = () => tidak(tx.error); tx.onabort = () => { const e = tx.error || new Error('batal'); e.bentrok = bentrok; tidak(e); };
+          meta.get('rev').onsuccess = ev => {
+            const n = ev.target.result ? ev.target.result.n : 0;
+            if (n !== rev && !u.ganti) { bentrok = true; tx.abort(); return; }
+            if (u.ganti) { rev = n; for (const t of TABEL) tx.objectStore(t).clear(); }
+            for (const t of TABEL) {
+              const st = tx.objectStore(t);
+              for (const x of (u.ganti || u)[t] || []) st.put(x);
+              for (const id of (u.hapus && u.hapus[t]) || []) st.delete(id);
+            }
+            const set = u.ganti ? u.ganti.setelan : u.setelan;
+            if (set) meta.put(set);
+            meta.put({ id: 'rev', n: n + 1 });
+          };
+        });
+      },
+    };
+  })();
+
+  const ix = () => { const h = hariIni(); if (!I_ || I_.hariIni !== h) I_ = Inti.bangunIndeks(S, h); return I_; };
+
+  async function simpan(u, pesan) {
+    try { await DB.tulis(u); } catch (e) {
+      if (e && e.bentrok) { S = await DB.muat() || S; I_ = null; tutup(); gambar(); kabar('Data baru saja diubah dari jendela lain dan sudah dimuat ulang. Silakan ulangi.', true); } else kabar('Gagal menyimpan. Periksa sisa ruang disk, lalu coba lagi.', true);
+      return false;
+    }
+    if (u.ganti) S = u.ganti;
+    else {
+      for (const t of TABEL) {
+        if (u[t] && u[t].length) { const pos = new Map(S[t].map((x, i) => [x.id, i])); for (const x of u[t]) if (pos.has(x.id)) S[t][pos.get(x.id)] = x; else { pos.set(x.id, S[t].length); S[t].push(x); } }
+        if (u.hapus && u.hapus[t]) { const h = new Set(u.hapus[t]); S[t] = S[t].filter(x => !h.has(x.id)); }
+      }
+      if (u.setelan) S.setelan = u.setelan;
+    }
+    I_ = null;
+    if (pesan) kabar(pesan);
+    return true;
+  }
+
+  /* ---------- Alat tampilan ---------- */
+  let jamKabar;
+  function kabar(t, bahaya) { const k = $('#kabar'); k.className = bahaya ? 'bahaya' : ''; k.textContent = t; clearTimeout(jamKabar); jamKabar = setTimeout(() => { k.textContent = ''; }, bahaya ? 7000 : 3500); }
+  function dialog(judul, isi, lebar) { const d = $('#dlg'); d.className = lebar === true ? 'lebar' : lebar || ''; d.innerHTML = `<h2 id="judul-dlg">${judul}</h2>${isi}`; if (!d.open) d.showModal(); d.scrollTop = 0; }
+  function tutup() { const d = $('#dlg'); if (d.open) d.close(); }
+  let yakinLanjut = null, sesudahPindah = null; /* pindah halaman menutup dialog, jadi dialog susulan dibuka setelahnya */
+  function yakin(judul, isi, tombol, fn, bahaya) { yakinLanjut = fn; dialog(judul, `<div class="susun"><p>${isi}</p><div class="kaki"><button data-a="tutup">Batal</button><button class="utama ${bahaya ? 'hapus' : ''}" data-a="lanjutYakin">${tombol}</button></div></div>`); }
+
+  const obatSel = (o, ket = '') => `<div class="obat">${tanda(o.golongan)}<div><a href="#obat-${esc(o.id)}">${esc(o.nama)}</a>${ket ? `<small>${ket}</small>` : ''}</div></div>`;
+  const cap = (t, k = '') => `<span class="cap ${k}">${t}</span>`;
+  const kosong = (judul, isi, tombol = '') => `<div class="kosong"><h3>${judul}</h3><p class="redup">${isi}</p>${tombol ? `<div class="deret">${tombol}</div>` : ''}</div>`;
+  /* kolom: teks, atau [teks, 1] untuk angka rata kanan */
+  function tabel(kolom, baris, kaki) {
+    const k = kolom.map((x, i) => Array.isArray(x) ? x : [x, x === '' && i === kolom.length - 1 ? 1 : 0]);
+    const tr = (b, c = '') => `<tr class="${c}">${b.map((v, i) => `<td class="${k[i][1] ? 'ang' : ''}" data-l="${esc(k[i][0])}">${v === '' ? '' : `<div>${v}</div>`}</td>`).join('')}</tr>`;
+    return `<div class="gulir"><table class="tumpuk"><thead><tr>${k.map(([t, a]) => `<th scope="col" class="${a ? 'ang' : ''}">${t}</th>`).join('')}</tr></thead><tbody>${baris.map(b => tr(b)).join('')}${kaki ? tr(kaki, 'jumlah') : ''}</tbody></table></div>`;
+  }
+  function isian(id, label, o = {}) {
+    const at = `id="${id}" name="${id}" ${o.wajib ? 'required' : ''} ${o.petunjuk ? `aria-describedby="${id}-p"` : ''} ${o.lain || ''}`;
+    const el = o.pilih ? `<select ${at}>${Object.entries(o.pilih).map(([v, t]) => `<option value="${esc(v)}" ${String(o.nilai) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+      : `<input ${at} type="${o.tipe || 'text'}" value="${esc(o.nilai ?? '')}" class="${o.kelas || ''}" ${o.kelas === 'uang' || o.angka ? 'inputmode="numeric"' : ''} autocomplete="off">`;
+    return `<div class="isian ${o.penuh ? 'penuh' : ''}"><label for="${id}">${label}</label>${el}${o.petunjuk ? `<small id="${id}-p">${o.petunjuk}</small>` : ''}</div>`;
+  }
+  const uangIsi = n => n ? angka(n) : '';
+  function grafik(data, fmt, judul) {
+    const maks = Math.max(1, ...data.map(d => d.y));
+    return `<div class="grafik" role="group" aria-label="${esc(judul)}">${data.map(d => `<div class="kol ${d.k || ''}" tabindex="0" data-tip="${esc(d.tip)}" aria-label="${esc(d.tip.replace(/\n/g, ', '))}"><span class="n">${d.y ? fmt(d.y) : ''}</span><i style="height:${(d.y / maks * 78).toFixed(1)}%"></i><span class="x">${d.x}</span></div>`).join('')}</div>`;
+  }
+  const pilihBulan = (id, nilai) => { const o = {}; const awal = (ix().mulai || hariIni()).slice(0, 7); for (let m = kini(); m >= awal; m = geserBulan(m, -1)) o[m] = namaBulan(m); return isian(id, 'Bulan', { pilih: o, nilai, lain: 'data-c="setU"' }); };
+  const tab = (daftar, aktif) => `<nav class="tab" aria-label="Bagian halaman">${daftar.map(([h, t]) => `<a href="#${h}" ${h === aktif ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+  const lagi = (n, total, kunci) => total > n ? `<p style="margin-top:14px"><button data-a="lebihBanyak" data-k="${kunci}">Tampilkan ${Math.min(100, total - n)} lagi dari ${angka(total - n)}</button></p>` : '';
+
+  /* ---------- Keadaan layar ---------- */
+  const U = { cari: '', gol: '', saringStok: '', bulan: kini(), hariJual: '', keranjang: [], diskon: 0, metode: 'tunai', bayar: 0, resep: { dasar: '', no: '', dokter: '', pasien: '' }, saranSaja: true, pesanan: {}, abaikan: {}, periode: '30', urut: 'qty', tahun: +kini().slice(0, 4), batas: {}, faktur: null, jawab: null };
+  const batas = k => U.batas[k] || 100;
+
+  /* ---------- Cetak dan unduh ---------- */
+  function cetak(html, lebarStruk) {
+    if (TERBENAM) { dialog('Pratinjau cetak', `<div class="susun"><p class="redup">Mencetak hanya bisa dari file Aplikasi Apotek di komputer. Ini tampilannya:</p><div>${html}</div><div class="kaki"><button data-a="tutup">Tutup</button></div></div>`, !lebarStruk); return; }
+    const c = $('#cetak'); c.innerHTML = html;
+    /* Kertas struk 58 mm butuh panjang yang pasti, jadi isinya diukur dulu di luar layar. */
+    c.style.cssText = 'display:block;position:absolute;left:-9999px;width:52mm';
+    const panjang = Math.ceil(c.scrollHeight * 25.4 / 96) + 10; c.style.cssText = '';
+    c.insertAdjacentHTML('afterbegin', `<style>@page{size:${lebarStruk ? `58mm ${Math.max(60, panjang)}mm` : 'A4'};margin:${lebarStruk ? '3mm' : '15mm'}}</style>`);
+    window.addEventListener('afterprint', () => document.body.classList.remove('nyetak'), { once: true });
+    document.body.classList.add('nyetak'); window.print();
+  }
+  async function unduh(nama, isi, tipe) {
+    if (TERBENAM) {
+      try { const d = window.claude && await window.claude.use('downloads'); if (d) { await d.save({ filename: nama, data: isi }); return true; } } catch { return false; }
+      kabar('Unduhan hanya bisa dari file Aplikasi Apotek di komputer.', true); return false;
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([isi], { type: tipe })); a.download = nama; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return true;
+  }
+  const csv = baris => '\uFEFF' + baris.map(b => b.map(v => { let s = typeof v === 'number' ? String(v).replace('.', ',') : String(v ?? ''); if (typeof v !== 'number' && /^[=+\-@]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(';')).join('\r\n');
+  const unduhCSV = async (nama, baris) => { if (await unduh(nama, csv(baris), 'text/csv;charset=utf-8')) kabar(`${nama} terunduh.`); };
+  async function salin(teks) { try { await navigator.clipboard.writeText(teks); kabar('Tersalin. Tinggal tempel di WhatsApp.'); } catch { dialog('Salin teks ini', `<div class="susun"><textarea rows="12" readonly aria-label="Teks pesanan">${esc(teks)}</textarea><div class="kaki"><button data-a="tutup">Tutup</button></div></div>`); $('#dlg textarea').select(); } }
+
+  function strukHTML(j) {
+    const s = S.setelan, kotor = j.items.reduce((n, i) => n + i.qty * i.harga, 0);
+    return `<div class="struk"><h4>${esc(s.nama)}</h4><p>${esc(s.alamat)}${s.telp ? '<br>' + esc(s.telp) : ''}</p><hr><div><span>${esc(j.no)}</span><span>${j.t.slice(8, 10)}/${j.t.slice(5, 7)}/${j.t.slice(2, 4)} ${j.t.slice(11)}</span></div><hr>${j.items.map(i => `${esc(i.nama)}<div><span>${angka(i.qty)} x ${angka(i.harga)}</span><span>${angka(i.qty * i.harga)}</span></div>`).join('')}<hr>${j.diskon ? `<div><span>Subtotal</span><span>${angka(kotor)}</span></div><div><span>Diskon</span><span>-${angka(j.diskon)}</span></div>` : ''}<div><b>TOTAL</b><b>${rp(j.total)}</b></div><div><span>${METODE_BAYAR[j.metode]}</span><span>${angka(j.bayar)}</span></div>${j.bayar > j.total ? `<div><span>Kembali</span><span>${angka(j.bayar - j.total)}</span></div>` : ''}<hr><p>${esc(s.catatanStruk)}</p></div>`;
+  }
+
+  /* ---------- Halaman ---------- */
+  const H = {};
+
+  const TEKS_TUGAS = {
+    mati: t => [`Keluarkan ${t.n} batch yang sudah kedaluwarsa`, `Masih tercatat di stok, nilai modal ${rp(t.nilai)}. Kasir sudah tidak bisa menjualnya.`, 'kedaluwarsa', 'Lihat batch'],
+    kosong: t => [`${t.n} obat kosong padahal biasa terjual`, t.daftar.slice(0, 4).map(r => esc(r.obat.nama)).join(', '), 'prediksi', 'Susun pesanan'],
+    habis: t => [`${t.n} obat akan habis dalam 7 hari`, t.daftar.slice(0, 3).map(r => `${esc(r.obat.nama)} (${r.habis ? r.habis + ' hari' : 'hari ini'})`).join(', ') + (t.n > 3 ? `, dan ${t.n - 3} lainnya` : ''), 'prediksi', 'Susun pesanan'],
+    utang: t => [t.telat ? `${t.telat} faktur PBF lewat jatuh tempo` : `Bayar ${t.n} faktur PBF minggu ini`, `Total ${rp(t.nilai)}`, 'keuangan-utang', 'Lihat faktur'],
+    pajak: t => [`Setor PPh Final ${t.bulan.map(b => namaBulan(b.ym)).join(', ')}`, `${rp(t.nilai)}, batas setor ${tglTeks(t.bulan[0].tempo)}`, 'pajak', 'Catat setoran'],
+    risiko: t => [`${t.n} batch diperkirakan tidak habis sebelum kedaluwarsa`, `Nilai modal ${rp(t.nilai)}. Tawarkan retur ke PBF selagi sempat.`, 'kedaluwarsa', 'Lihat batch'],
+  };
+
+  H.beranda = () => {
+    const x = ix(), t = S.obat.length ? Inti.tugas(x) : [], hari = x.jualHari.get(hariIni()) || { omzet: 0, n: 0 };
+    const lama = S.setelan.cadangan ? selisihHari(S.setelan.cadangan, hariIni()) : null;
+    const tugas = t.map(k => ({ ...k, teks: TEKS_TUGAS[k.jenis](k) }));
+    if (!S.setelan.contoh && !DB.memori && S.jual.length && (lama == null || lama >= 3)) tugas.push({ tingkat: 'awas', teks: ['Cadangkan data', lama == null ? 'Belum pernah dicadangkan.' : `Terakhir ${lama} hari lalu.`, 'pengaturan-cadangan', 'Cadangkan'] });
+    const tanggal = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const bulan = [];
+    for (let i = 11; i >= 0; i--) { const m = geserBulan(kini(), -i), r = x.jualBulan.get(m); if (!x.mulai || m < x.mulai.slice(0, 7)) continue; bulan.push({ x: bulanPendek(m), y: r ? r.omzet : 0, k: i ? '' : 'jalan', tip: `${namaBulan(m)}${i ? '' : ' (berjalan)'}\n${rp(r ? r.omzet : 0)}` }); }
+    const aktif = S.obat.filter(o => o.aktif !== false), duga = aktif.reduce((n, o) => n + Inti.prediksi(x, o.id).qty * o.harga, 0), depan = geserBulan(kini(), 1);
+    if (duga) bulan.push({ x: bulanPendek(depan), y: duga, k: 'duga', tip: `${namaBulan(depan)} (prediksi)\n${rp(duga)}` });
+    const top = Inti.terlaris(x, tambahHari(hariIni(), -29), hariIni()).slice(0, 6);
+    const metode = {}; for (const j of S.jual.slice(-400)) if (!j.batal && j.t.startsWith(hariIni())) metode[j.metode] = (metode[j.metode] || 0) + j.total;
+    if (!S.obat.length) return `<div class="kepala"><div><h1>Mulai dari daftar obat</h1><p>${tanggal}</p></div></div>${kosong('Belum ada obat', 'Masukkan daftar obat beserta stoknya dari Excel, atau tambah satu per satu.', '<a class="tombol utama" href="#pengaturan-impor">Impor dari Excel</a><button data-a="formObat">Tambah satu obat</button>')}`;
+    return `<div class="kepala"><div><h1>${tugas.length ? `${tugas.length} hal perlu dikerjakan hari ini` : 'Tidak ada yang mendesak hari ini'}</h1><p>${tanggal}</p></div></div>
+      <div class="tanya"><form data-s="tanya"><label for="q" class="sembunyi">Tanya data apotek</label><input id="q" placeholder="Tanya data apotek, misalnya: stok amoxicillin" value="${esc(U.jawab ? U.jawab.q : '')}" autocomplete="off"><button class="utama">Tanyakan</button></form>
+      <div class="contoh">${['Obat apa yang harus dipesan?', 'Apa yang kedaluwarsa bulan depan?', 'Laba bulan ini'].map(q => `<button class="polos" data-a="contohTanya">${q}</button>`).join('')}</div><div id="jawab" aria-live="polite">${jawabHTML()}</div></div>
+      <div class="muka"><div>${tugas.length ? `<ul class="tugas">${tugas.map(k => `<li class="${k.tingkat}"><div><strong>${k.teks[0]}</strong><span class="redup">${k.teks[1]}</span></div><a class="tombol" href="#${k.teks[2]}">${k.teks[3]}</a></li>`).join('')}</ul>` : kosong('Semua beres', 'Tidak ada stok kosong, obat kedaluwarsa, atau tagihan yang mendesak.')}</div>
+      <aside class="hari" aria-label="Penjualan hari ini"><p class="label">Penjualan hari ini</p><p class="besar">${rp(hari.omzet)}</p><p class="redup">${angka(hari.n)} transaksi</p><dl>${Object.entries(METODE_BAYAR).filter(([k]) => metode[k]).map(([k, n]) => `<div class="baris2"><dt>${n}</dt><dd>${rp(metode[k])}</dd></div>`).join('')}<div class="baris2"><dt>Nilai stok di rak</dt><dd>${rp(Inti.nilaiStok(x))}</dd></div></dl><a class="tombol utama" href="#kasir">Buka kasir</a></aside></div>
+      ${bulan.length > 1 ? `<section><h2>Penjualan per bulan</h2>${grafik(bulan, rpPendek, 'Penjualan per bulan dalam rupiah')}<div class="kunci"><span>Bulan selesai</span><span class="jalan">Bulan berjalan</span>${duga ? '<span class="duga">Prediksi bulan depan</span>' : ''}</div></section>` : ''}
+      ${top.length ? `<section><h2>Paling dibutuhkan 30 hari terakhir</h2>${peringkat(top, 'qty')}<p style="margin-top:14px"><a href="#terlaris">Lihat semua peringkat</a></p></section>` : ''}`;
+  };
+  const jawabHTML = () => { const j = U.jawab; return j ? `<div class="jawab"><p>${esc(j.teks)}</p>${j.baris.length ? `<dl>${j.baris.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>` : ''}${j.ke ? `<p style="margin-top:12px;font-size:1rem"><a href="#${esc(j.ke)}">Buka rinciannya</a></p>` : ''}</div>` : ''; };
+  const peringkat = (l, u) => { const m = l.length ? l[0][u] : 1; return `<ol class="peringkat">${l.map(r => `<li><div>${obatSel(r.obat)}<span class="ang">${u === 'qty' ? `${angka(r.qty)} ${esc(r.obat.satuan)}` : rp(r[u])}</span></div><div class="bar"><i style="width:${Math.max(0, r[u] / m * 100).toFixed(1)}%"></i></div></li>`).join('')}</ol>`; };
+
+  /* Kasir */
+  H.kasir = () => `<h1 class="sembunyi">Kasir</h1><div class="kasir"><div><label for="cariKasir" class="label">Cari nama obat atau pindai barcode</label><input id="cariKasir" class="cari" data-i="cariKasir" autocomplete="off" aria-describedby="petunjukKasir"><p class="kecil redup" id="petunjukKasir" style="margin-top:6px">Enter memasukkan hasil teratas. F2 kembali ke kolom ini, F9 menyimpan transaksi.</p><ul class="hasil" id="hasilKasir">${hasilKasir('')}</ul></div><div class="nota" id="nota">${notaHTML()}</div></div>`;
+  function temukan(q) {
+    const k = q.toLowerCase().trim().split(/\s+/).filter(Boolean), aktif = S.obat.filter(o => o.aktif !== false);
+    if (!k.length) { const id = Inti.terlaris(ix(), tambahHari(hariIni(), -29), hariIni()).slice(0, 10).map(r => r.obat).filter(o => o.aktif !== false); return id.length ? id : aktif.slice(0, 10); }
+    return aktif.filter(o => { const n = o.nama.toLowerCase(); return k.every(w => n.includes(w)) || o.barcode === q.trim(); }).sort((a, b) => (b.barcode === q.trim()) - (a.barcode === q.trim()) || b.nama.toLowerCase().startsWith(k[0]) - a.nama.toLowerCase().startsWith(k[0]) || a.nama.localeCompare(b.nama)).slice(0, 12);
+  }
+  function hasilKasir(q) {
+    const l = temukan(q), x = ix();
+    if (!l.length) return `<li>${kosong('Tidak ditemukan', `Tidak ada obat bernama "${esc(q)}".`, '<button data-a="formObat">Tambah obat baru</button>')}</li>`;
+    return l.map(o => { const st = Inti.stokLayak(x, o.id); return `<li><button data-a="tambahKeranjang" data-id="${esc(o.id)}" ${st ? '' : 'disabled'}><span class="obat">${tanda(o.golongan, 24)}<span><b>${esc(o.nama)}</b><small>${st ? `Stok ${angka(st)} ${esc(o.satuan)}` : 'Stok kosong'}${o.rak ? `, rak ${esc(o.rak)}` : ''}</small></span></span><span class="kanan"><b>${rp(o.harga)}</b><small class="redup">per ${esc(o.satuan)}</small></span></button></li>`; }).join('');
+  }
+  const hitungNota = () => { const kotor = U.keranjang.reduce((n, k) => n + k.qty * ix().obat.get(k.id).harga, 0), diskon = Math.min(U.diskon || 0, kotor); return { kotor, diskon, total: kotor - diskon }; };
+  function notaHTML() {
+    const x = ix(); U.keranjang = U.keranjang.filter(k => x.obat.has(k.id));
+    if (!U.keranjang.length) return `<h2>Transaksi baru</h2><p class="redup" style="margin-top:8px">Pilih obat di daftar untuk mulai.</p>`;
+    const { total } = hitungNota(), gol = U.keranjang.map(k => x.obat.get(k.id).golongan), khusus = gol.some(KHUSUS), keras = gol.includes('keras');
+    return `<h2>Transaksi baru</h2><ul>${U.keranjang.map(k => {
+      const o = x.obat.get(k.id), a = Inti.ambilFEFO(Inti.batchObat(x, k.id), k.qty, hariIni()), b = new Map(Inti.batchObat(x, k.id).map(b => [b.id, b]));
+      return `<li><div class="obat">${tanda(o.golongan)}<div><b>${esc(o.nama)}</b></div></div><b class="ang">${rp(o.harga * k.qty)}</b><div class="kecil ${a.kurang ? 'salah' : 'redup'}">${a.kurang ? `Stok hanya ${angka(k.qty - a.kurang)} ${esc(o.satuan)}.` : 'Ambil ' + a.alok.map(z => `${angka(z.qty)} dari batch ${esc(b.get(z.batchId).no)} (ED ${edTeks(b.get(z.batchId).ed)})`).join(', ')}</div><div class="jml"><button data-a="kurang" data-id="${esc(k.id)}" aria-label="Kurangi ${esc(o.nama)}">-</button><input data-c="setQty" data-id="${esc(k.id)}" value="${k.qty}" inputmode="numeric" aria-label="Jumlah ${esc(o.nama)}"><button data-a="tambah" data-id="${esc(k.id)}" aria-label="Tambah ${esc(o.nama)}">+</button><button class="polos" data-a="buang" data-id="${esc(k.id)}" aria-label="Hapus ${esc(o.nama)}">Hapus</button></div></li>`;
+    }).join('')}</ul><form class="bayar" data-s="simpanJual">
+      ${khusus || keras ? `<fieldset class="pilihan" style="display:grid"><legend class="label" style="margin-bottom:6px">${khusus ? 'Narkotika dan psikotropika wajib resep dokter' : 'Ada obat keras. Diserahkan atas dasar'}</legend>${khusus ? '' : `<div class="pilihan"><label><input type="radio" id="dasarResep" name="dasar" value="resep" data-c="resep" data-k="dasar" ${U.resep.dasar === 'resep' ? 'checked' : ''}>Resep dokter</label><label><input type="radio" name="dasar" value="owa" data-c="resep" data-k="dasar" ${U.resep.dasar === 'owa' ? 'checked' : ''}>Obat wajib apotek</label></div>`}${khusus || U.resep.dasar === 'resep' ? `<div class="kisi" style="margin-top:8px">${isian('rNo', 'Nomor resep', { nilai: U.resep.no, lain: 'data-c="resep" data-k="no"' })}${isian('rDokter', 'Nama dokter', { nilai: U.resep.dokter, lain: 'data-c="resep" data-k="dokter"' })}${isian('rPasien', 'Nama pasien', { nilai: U.resep.pasien, lain: 'data-c="resep" data-k="pasien"' })}</div>` : ''}</fieldset>` : ''}
+      <fieldset class="pilihan"><legend class="label" style="margin-bottom:6px">Cara bayar</legend>${Object.entries(METODE_BAYAR).map(([v, t]) => `<label><input type="radio" name="metode" value="${v}" data-c="metode" ${U.metode === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>
+      ${isian('diskon', 'Diskon (Rp)', { nilai: uangIsi(U.diskon), kelas: 'uang', lain: 'data-i="diskon"' })}
+      <div class="total"><span class="label">Total</span><span class="besar" id="total">${rp(total)}</span></div>
+      ${U.metode === 'tunai' ? `${isian('bayar', 'Uang diterima (Rp)', { nilai: uangIsi(U.bayar), kelas: 'uang', lain: 'data-i="bayar"' })}<div class="deret" id="cepat">${tombolUang(total)}</div><div class="kembali"><span>Kembalian</span><span id="kembali">${rp(Math.max(0, U.bayar - total))}</span></div>` : ''}
+      <div class="simpan"><p class="salah" role="alert" id="salahKasir"></p><button class="utama"><span>Simpan transaksi</span> <span class="uang" id="totalTombol">${rp(total)}</span></button></div><button type="button" class="polos" data-a="kosongkan">Kosongkan</button></form>`;
+  }
+  const tombolUang = t => [...new Set([t, ...[10000, 20000, 50000, 100000].map(p => Math.ceil(t / p) * p)])].sort((a, b) => a - b).slice(0, 4).map(n => `<button type="button" data-a="uangPas" data-n="${n}">${n === t ? 'Uang pas' : angka(n)}</button>`).join('');
+  /* Kembali ke kolom cari hanya di layar lebar. Di HP itu membuka papan ketik dan menutupi tombol simpan. */
+  const LEBAR = matchMedia('(min-width: 901px)'), keCari = () => LEBAR.matches ? '#cariKasir' : '';
+  const segarNota = fokus => { const n = $('#nota'); if (!n) return; n.innerHTML = notaHTML(); if (fokus) { const e = $(fokus); if (e) e.focus(); } };
+
+  /* Obat dan stok */
+  const statusStok = r => r.stok === 0 ? cap(r.p.lajuKini > 0 ? 'Kosong' : 'Tidak ada stok', r.p.lajuKini > 0 ? 'bahaya' : '') : r.habis != null && r.habis <= 7 ? cap(`Habis ${r.habis ? `${r.habis} hari lagi` : 'hari ini'}`, 'awas') : r.obat.min && r.stok < r.obat.min ? cap('Di bawah minimum', 'awas') : r.habis == null ? '' : cap(r.habis > 365 ? 'Lebih dari setahun' : `Cukup ${r.habis} hari`);
+  function daftarObat() {
+    const x = ix(), k = U.cari.toLowerCase().split(/\s+/).filter(Boolean);
+    let l = S.obat.filter(o => (U.saringStok === 'arsip' ? o.aktif === false : o.aktif !== false) && (!U.gol || o.golongan === U.gol) && k.every(w => o.nama.toLowerCase().includes(w) || o.barcode === w)).map(o => Inti.rencana(x, o.id));
+    if (U.saringStok === 'tipis') l = l.filter(r => (r.stok === 0 && r.p.lajuKini > 0) || (r.habis != null && r.habis <= 7) || (r.obat.min && r.stok < r.obat.min));
+    if (U.saringStok === 'kosong') l = l.filter(r => r.stok === 0);
+    l.sort((a, b) => a.obat.nama.localeCompare(b.obat.nama));
+    if (!l.length) return S.obat.length ? kosong('Tidak ada yang cocok', 'Ubah kata pencarian atau saringannya.') : kosong('Belum ada obat', 'Impor daftar dari Excel atau tambah satu per satu.', '<a class="tombol utama" href="#pengaturan-impor">Impor dari Excel</a>');
+    const n = batas('obat');
+    return tabel(['Obat', ['Harga jual', 1], ['Untung', 1], ['Stok', 1], 'Keadaan', 'ED terdekat'], l.slice(0, n).map(r => { const o = r.obat, h = Inti.hppAkhir(x, o.id), ed = Inti.batchObat(x, o.id).find(b => b.sisa > 0); return [obatSel(o, `${GOL[o.golongan]}${o.rak ? `, rak ${esc(o.rak)}` : ''}`), rp(o.harga), h ? `${angka((o.harga - h) / h * 100)}%` : '', `${angka(r.stok)} ${esc(o.satuan)}`, statusStok(r), ed ? (ed.ed < hariIni() ? cap(edTeks(ed.ed), 'bahaya') : edTeks(ed.ed)) : '']; })) + lagi(n, l.length, 'obat');
+  }
+  H.obat = p => {
+    if (p === 'mutasi') return halamanMutasi();
+    if (p) return rincianObat(p);
+    return `<div class="kepala"><div><h1>Obat dan stok</h1><p>${angka(S.obat.filter(o => o.aktif !== false).length)} obat, nilai stok ${rp(Inti.nilaiStok(ix()))}</p></div><div class="deret"><a class="tombol" href="#pengaturan-impor">Impor dari Excel</a><button class="utama" data-a="formObat">Tambah obat</button></div></div>${tab([['obat', 'Daftar obat'], ['obat-mutasi', 'Keluar masuk per bulan']], 'obat')}
+      <div class="saring"><div class="isian lebar"><label for="cariObat">Cari obat</label><input id="cariObat" data-i="cariObat" value="${esc(U.cari)}" autocomplete="off"></div>${isian('gol', 'Golongan', { pilih: { '': 'Semua golongan', ...GOL }, nilai: U.gol, lain: 'data-c="setU"' })}${isian('saringStok', 'Tampilkan', { pilih: { '': 'Semua', tipis: 'Hampir habis', kosong: 'Kosong', arsip: 'Tidak dijual lagi' }, nilai: U.saringStok, lain: 'data-c="setU"' })}</div><div id="daftarObat">${daftarObat()}</div>`;
+  };
+  function dataMutasi() { return Inti.rekapBulan(ix(), U.bulan).filter(r => (!U.gol || r.obat.golongan === U.gol) && (r.awal || r.masuk || r.jual || r.sesuai)).sort((a, b) => a.obat.nama.localeCompare(b.obat.nama)); }
+  function halamanMutasi() {
+    const l = dataMutasi(), n = batas('mutasi');
+    return `<div class="kepala"><div><h1>Keluar masuk obat</h1><p>${namaBulan(U.bulan)}. Pilih golongan narkotika atau psikotropika untuk angka laporan SIPNAP.</p></div><div class="deret"><button data-a="unduhMutasi">Unduh CSV</button></div></div>${tab([['obat', 'Daftar obat'], ['obat-mutasi', 'Keluar masuk per bulan']], 'obat-mutasi')}<div class="saring">${pilihBulan('bulan', U.bulan)}${isian('gol', 'Golongan', { pilih: { '': 'Semua golongan', ...GOL }, nilai: U.gol, lain: 'data-c="setU"' })}</div>${l.length ? tabel(['Obat', ['Stok awal', 1], ['Masuk', 1], ['Terjual', 1], ['Penyesuaian', 1], ['Stok akhir', 1]], l.slice(0, n).map(r => [obatSel(r.obat, esc(r.obat.satuan)), angka(r.awal), angka(r.masuk), angka(r.jual), r.sesuai ? angka(r.sesuai) : '0', `<b>${angka(r.akhir)}</b>`])) + lagi(n, l.length, 'mutasi') : kosong('Tidak ada pergerakan', 'Belum ada obat yang masuk atau keluar pada bulan dan golongan ini.')}`;
+  }
+  function rincianObat(id) {
+    const x = ix(), o = x.obat.get(id);
+    if (!o) return `<div class="kepala"><h1>Obat tidak ditemukan</h1></div>${kosong('Mungkin sudah dihapus', 'Kembali ke daftar untuk mencari obat lain.', '<a class="tombol" href="#obat">Ke daftar obat</a>')}`;
+    const r = Inti.rencana(x, id), p = r.p, h = Inti.hppAkhir(x, id), bt = Inti.batchObat(x, id).filter(b => b.sisa > 0), kartu = Inti.kartuStok(x, id).reverse(), n = batas('kartu');
+    const g = p.deret.slice(-15).map(d => ({ x: bulanPendek(d.ym), y: d.qty, k: d.ym === kini() ? 'jalan' : '', tip: `${namaBulan(d.ym)}\n${angka(d.qty)} ${o.satuan}` }));
+    if (p.qty) g.push({ x: bulanPendek(p.bulan), y: p.qty, k: 'duga', tip: `${namaBulan(p.bulan)} (prediksi)\n${angka(p.qty)} ${o.satuan}\nantara ${angka(p.bawah)} dan ${angka(p.atas)}` });
+    return `<div class="kepala"><div><p><a href="#obat">Daftar obat</a></p><h1 class="obat" style="margin-top:6px">${tanda(o.golongan, 34)}<span>${esc(o.nama)}</span></h1><p>${GOL[o.golongan]}${o.rak ? `, rak ${esc(o.rak)}` : ''}${o.isi > 1 ? `, 1 box isi ${o.isi} ${esc(o.satuan)}` : ''}${o.aktif === false ? '. Tidak dijual lagi' : ''}</p></div><div class="deret"><button data-a="formObat" data-id="${esc(id)}">Ubah data</button><button data-a="formStokAwal" data-id="${esc(id)}">Tambah stok awal</button><button data-a="arsip" data-id="${esc(id)}">${o.aktif === false ? 'Jual lagi' : 'Berhenti menjual'}</button></div></div>
+      <div class="kisi"><div><p class="label redup">Stok siap jual</p><p class="besar" style="font-size:2rem">${angka(r.stok)} ${esc(o.satuan)}</p>${statusStok(r)}</div><div><p class="label redup">Harga jual</p><p class="besar" style="font-size:2rem">${rp(o.harga)}</p><p class="kecil redup">${h ? `Modal ${rp(h)}, untung ${angka((o.harga - h) / h * 100)}%` : 'Modal belum tercatat'}</p></div><div><p class="label redup">Prediksi ${namaBulan(p.bulan)}</p><p class="besar" style="font-size:2rem">${p.yakin === 'belum' ? 'Belum ada' : `${angka(p.qty)} ${esc(o.satuan)}`}</p><p class="kecil redup">${p.yakin === 'belum' ? 'Muncul setelah dua minggu penjualan' : `Antara ${angka(p.bawah)} dan ${angka(p.atas)}`}</p></div><div><p class="label redup">Saran pesan</p><p class="besar" style="font-size:2rem">${r.pesan ? `${angka(r.pesan)} ${esc(o.satuan)}` : 'Belum perlu'}</p><p class="kecil redup">${r.pesan ? `Perkiraan ${rp(r.biaya)}` : ''}</p></div></div>
+      ${g.length > 1 ? `<section><h2>Terjual per bulan</h2>${grafik(g, angka, `Jumlah ${o.nama} terjual per bulan`)}<div class="kunci"><span>Bulan selesai</span><span class="jalan">Bulan berjalan</span><span class="duga">Prediksi</span></div><p class="redup" style="margin-top:12px">${alasan(p)}</p></section>` : ''}
+      <section><h2>Batch di rak</h2>${bt.length ? tabel(['Nomor batch', 'Kedaluwarsa', ['Sisa', 1], ['Modal satuan', 1], ''], bt.map(b => [esc(b.no), b.ed < hariIni() ? cap(`${tglTeks(b.ed)}, sudah lewat`, 'bahaya') : tglTeks(b.ed), angka(b.sisa), rp(b.hpp), `<button data-a="formSesuai" data-id="${esc(b.id)}">Sesuaikan</button>`])) : kosong('Tidak ada stok', 'Catat faktur di Barang masuk supaya stoknya bertambah.', '<a class="tombol" href="#masuk-baru">Catat barang masuk</a>')}</section>
+      <section><h2>Kartu stok</h2>${kartu.length ? tabel(['Waktu', 'Keterangan', 'Batch', ['Masuk', 1], ['Keluar', 1], ['Sisa', 1]], kartu.slice(0, n).map(e => [`${tglTeks(e.t)}${e.t.slice(11) === '00:00' ? '' : ' ' + e.t.slice(11)}`, esc(e.ket), esc(e.batch), e.qty > 0 ? angka(e.qty) : '', e.qty < 0 ? angka(-e.qty) : '', angka(e.saldo)])) + lagi(n, kartu.length, 'kartu') : '<p class="redup">Belum ada pergerakan.</p>'}</section>`;
+  }
+  const alasan = p => p.yakin === 'belum' ? (p.terjual ? `Baru ada ${p.hariCatat} hari catatan. Prediksi muncul setelah dua minggu.` : 'Belum ada penjualan untuk dihitung.') : `Dihitung dari ${p.riwayat} bulan catatan penjualan. Cara hitung yang paling cocok untuk obat ini: ${p.metode}. ${p.meleset == null ? 'Catatannya belum cukup panjang untuk mengukur ketepatannya.' : `Saat dicoba menebak bulan-bulan yang sudah lewat, tebakannya meleset rata-rata ${angka(p.meleset * 100)}%.`}`;
+
+  /* Barang masuk */
+  H.masuk = p => {
+    if (p === 'baru') return formFaktur();
+    const l = [...S.masuk].sort((a, b) => a.tgl < b.tgl ? 1 : -1), n = batas('masuk');
+    return `<div class="kepala"><div><h1>Barang masuk</h1><p>Faktur dari PBF. Stok, tanggal kedaluwarsa, dan modal obat terisi dari sini.</p></div><a class="tombol utama" href="#masuk-baru">Catat faktur</a></div>${l.length ? tabel(['Tanggal', 'PBF dan nomor faktur', ['Jenis obat', 1], ['Total', 1], 'Pembayaran', ''], l.slice(0, n).map(m => [tglTeks(m.tgl), `<b>${esc(m.pbf)}</b><br><span class="redup">${esc(m.no)}</span>`, angka(m.items.length), rp(m.total), statusBayar(m), `<button data-a="lihatFaktur" data-id="${esc(m.id)}">Rincian</button>`])) + lagi(n, l.length, 'masuk') : kosong('Belum ada faktur', 'Catat faktur pertama saat barang dari PBF datang.', '<a class="tombol utama" href="#masuk-baru">Catat faktur</a>')}`;
+  };
+  const statusBayar = m => m.lunas ? cap('Lunas', 'baik') : m.tempo < hariIni() ? cap(`Lewat tempo ${tglTeks(m.tempo)}`, 'bahaya') : cap(`Tempo ${tglTeks(m.tempo)}`, selisihHari(hariIni(), m.tempo) <= 7 ? 'awas' : '');
+  const barisKosong = () => ({ nama: '', qty: '', unit: 'satuan', harga: '', disk: '', batch: '', ed: '' });
+  function formFaktur() {
+    const f = U.faktur = U.faktur || { pbf: '', no: '', tgl: hariIni(), bayar: 'tempo', tempo: tambahHari(hariIni(), 30), ppn: 'belum', baris: [barisKosong()] };
+    return `<div class="kepala"><div><p><a href="#masuk">Barang masuk</a></p><h1 style="margin-top:6px">Catat faktur PBF</h1></div></div><datalist id="dObat">${S.obat.filter(o => o.aktif !== false).map(o => `<option value="${esc(o.nama)}">`).join('')}</datalist><datalist id="dPbf">${[...new Set(S.masuk.map(m => m.pbf))].map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+      <form class="faktur" data-s="simpanFaktur" novalidate><div class="kisi">${isian('fPbf', 'Nama PBF', { nilai: f.pbf, lain: 'list="dPbf" data-f="pbf"' })}${isian('fNo', 'Nomor faktur', { nilai: f.no, lain: 'data-f="no"' })}${isian('fTgl', 'Tanggal faktur', { tipe: 'date', nilai: f.tgl, lain: `data-f="tgl" max="${hariIni()}"` })}${isian('fBayar', 'Pembayaran', { pilih: { tempo: 'Tempo', tunai: 'Langsung lunas' }, nilai: f.bayar, lain: 'data-f="bayar"' })}${f.bayar === 'tempo' ? isian('fTempo', 'Jatuh tempo', { tipe: 'date', nilai: f.tempo, lain: 'data-f="tempo"' }) : ''}${isian('fPpn', 'Harga di faktur', { pilih: { belum: 'Belum + PPN 11%', sudah: 'Sudah + PPN', tanpa: 'Tanpa PPN' }, nilai: f.ppn, lain: 'data-f="ppn"' })}</div>
+      <h2 style="margin-top:14px">Obat di faktur</h2><div id="baris">${barisFaktur()}</div><div class="deret"><button type="button" data-a="tambahBaris">Tambah baris</button><button type="button" data-a="formObat">Daftarkan obat baru</button></div>
+      <div class="total" style="margin:0;border-radius:6px"><span class="label">Total faktur</span><span class="besar" id="totalFaktur">${rp(hitungFaktur().total)}</span></div><p class="salah" role="alert" id="salahFaktur"></p><div class="deret"><button class="utama">Simpan faktur</button><button type="button" class="polos" data-a="buangFaktur">Buang isian</button></div></form>`;
+  }
+  const cariNama = n => S.obat.find(o => o.nama.toLowerCase() === n.trim().toLowerCase());
+  function barisFaktur() {
+    return U.faktur.baris.map((b, i) => { const o = cariNama(b.nama), at = k => `data-f="${k}" data-n="${i}"`; return `<div class="brs">${isian(`b${i}nama`, 'Nama obat', { nilai: b.nama, lain: `list="dObat" ${at('nama')}` })}${isian(`b${i}qty`, 'Jumlah', { nilai: b.qty, angka: 1, lain: at('qty') })}${isian(`b${i}unit`, 'Per', { pilih: { satuan: o ? o.satuan : 'satuan', ...(!o || o.isi > 1 ? { box: o ? `box isi ${o.isi}` : 'box' } : {}) }, nilai: b.unit, lain: at('unit') })}${isian(`b${i}harga`, 'Harga (Rp)', { nilai: b.harga, angka: 1, lain: at('harga') })}${isian(`b${i}disk`, 'Diskon %', { nilai: b.disk, angka: 1, lain: at('disk') })}${isian(`b${i}batch`, 'No. batch', { nilai: b.batch, lain: at('batch') })}${isian(`b${i}ed`, 'ED', { nilai: b.ed, lain: `placeholder="08/2028" ${at('ed')}` })}<button type="button" class="polos" data-a="hapusBaris" data-n="${i}" aria-label="Hapus baris ${i + 1}">Hapus</button>${b.salah ? `<p class="salah">${esc(b.salah)}</p>` : ''}</div>`; }).join('');
+  }
+  function hitungFaktur() {
+    const f = U.faktur, kali = f.ppn === 'belum' ? 1.11 : 1; let total = 0;
+    const items = f.baris.map(b => { const o = cariNama(b.nama), q = bacaAngka(b.qty), h = bacaAngka(b.harga), d = b.disk === '' ? 0 : bacaAngka(b.disk), isi = b.unit === 'box' && o ? o.isi || 1 : 1; const jumlah = q * h * (1 - d / 100) * kali; if (jumlah > 0) total += jumlah; return { o, q, h, d, isi, jumlah, qty: q * isi, hpp: jumlah / (q * isi) }; });
+    total = Math.round(total);
+    return { items, total, ppn: f.ppn === 'tanpa' ? 0 : Math.round(total * 11 / 111) };
+  }
+
+  /* Kedaluwarsa */
+  H.kedaluwarsa = () => {
+    const x = ix(), h = hariIni(), risiko = new Map();
+    for (const o of S.obat) for (const r of Inti.rencana(x, o.id).risiko) risiko.set(r.batch.id, r.sisa);
+    const semua = S.batch.filter(b => b.sisa > 0).sort((a, b) => a.ed < b.ed ? -1 : 1), nilai = l => l.reduce((n, b) => n + b.sisa * b.hpp, 0);
+    const kel = [['Sudah kedaluwarsa', b => b.ed < h, 'Pisahkan dari rak. Kasir otomatis tidak menjualnya.'], ['Dalam 30 hari', b => b.ed >= h && b.ed <= tambahHari(h, 30), ''], ['31 sampai 90 hari', b => b.ed > tambahHari(h, 30) && b.ed <= tambahHari(h, 90), ''], ['91 sampai 180 hari', b => b.ed > tambahHari(h, 90) && b.ed <= tambahHari(h, 180), '']].map(([t, f, k]) => [t, semua.filter(f), k]);
+    const g = []; for (let i = 0; i < 12; i++) { const m = geserBulan(kini(), i), l = semua.filter(b => b.ed.startsWith(m) && b.ed >= h); g.push({ x: bulanPendek(m), y: nilai(l), k: i < 3 ? 'gawat' : '', tip: `${namaBulan(m)}\n${l.length} batch, ${rp(nilai(l))}` }); }
+    const dekat = [...kel[0][1], ...kel[1][1], ...kel[2][1]];
+    return `<div class="kepala"><div><h1>${dekat.length ? `${dekat.length} batch sudah atau segera kedaluwarsa` : 'Tidak ada yang kedaluwarsa dalam 90 hari'}</h1><p>${dekat.length ? `Nilai modal ${rp(nilai(dekat))} dalam 90 hari ke depan, termasuk yang sudah lewat.` : 'Kasir selalu mengeluarkan batch dengan tanggal terdekat lebih dulu.'}</p></div></div>
+      ${semua.length ? `<section style="margin-top:0"><h2>Nilai stok menurut bulan kedaluwarsa</h2>${grafik(g, rpPendek, 'Nilai modal stok per bulan kedaluwarsa')}<div class="kunci"><span class="gawat">3 bulan terdekat</span><span>Sesudahnya</span></div></section>` : ''}
+      ${kel.map(([t, l, k]) => l.length ? `<section><h2>${t}</h2>${k ? `<p>${k}</p>` : ''}${tabel(['Obat', 'Batch', 'Kedaluwarsa', ['Sisa', 1], ['Nilai modal', 1], 'Perkiraan', ''], l.map(b => { const o = x.obat.get(b.obatId), s = risiko.get(b.id); return [obatSel(o, o.rak ? `Rak ${esc(o.rak)}` : ''), esc(b.no), tglTeks(b.ed), `${angka(b.sisa)} ${esc(o.satuan)}`, rp(b.sisa * b.hpp), b.ed < h ? cap('Tidak boleh dijual', 'bahaya') : s ? cap(`${angka(s)} tidak akan terjual`, 'awas') : cap('Habis sebelum ED', 'baik'), `<button data-a="formSesuai" data-id="${esc(b.id)}">Keluarkan</button>`]; }))}</section>` : '').join('')}`;
+  };
+
+  /* Prediksi dan pesanan */
+  const dataPesan = () => S.obat.filter(o => o.aktif !== false).map(o => Inti.rencana(ix(), o.id)).sort((a, b) => (a.habis ?? 99999) - (b.habis ?? 99999));
+  const jmlPesan = r => U.pesanan[r.obat.id] ?? r.pesan;
+  const terpilih = () => dataPesan().filter(r => jmlPesan(r) > 0 && !U.abaikan[r.obat.id]);
+  const ringkasPesan = () => { const l = terpilih(); return `<b>${l.length} obat dipilih</b>, perkiraan belanja ${rp(l.reduce((n, r) => n + jmlPesan(r) * Inti.hppAkhir(ix(), r.obat.id), 0))}`; };
+  H.prediksi = () => {
+    const x = ix(), depan = geserBulan(kini(), 1), semua = dataPesan(), l = U.saranSaja ? semua.filter(r => r.pesan > 0 || U.pesanan[r.obat.id] > 0) : semua, n = batas('prediksi'), bl = [-2, -1, 0].map(i => geserBulan(kini(), i));
+    const ada = semua.some(r => r.p.yakin !== 'belum');
+    if (!ada) return `<div class="kepala"><div><h1>Kebutuhan ${namaBulan(depan)}</h1></div></div>${kosong('Catatan penjualan belum cukup', 'Prediksi mulai muncul setelah dua minggu penjualan tercatat, dan makin tepat setelah tiga bulan. Pola musim baru terbaca setelah lebih dari setahun.', '<a class="tombol utama" href="#kasir">Buka kasir</a>')}`;
+    const yakinCap = { tinggi: ['Tinggi', 'baik'], sedang: ['Sedang', ''], rendah: ['Rendah', 'awas'], belum: ['Belum ada data', ''] };
+    return `<div class="kepala"><div><h1>Kebutuhan ${namaBulan(depan)}</h1><p>Perkiraan dari pola penjualan tiap obat. Saran pesan sudah memperhitungkan stok, sisa bulan ini, dan cadangan bila penjualan lebih ramai.</p></div></div>
+      <div class="total" style="margin:0 0 20px;border-radius:6px"><p id="ringkas">${ringkasPesan()}</p><div class="deret"><button data-a="salinPesan">Salin untuk WhatsApp</button><button data-a="unduhPesan">Unduh CSV</button><button class="utama" data-a="formSP">Buat surat pesanan</button></div></div>
+      <div class="saring"><div class="pilihan"><label><input type="checkbox" data-c="saranSaja" ${U.saranSaja ? 'checked' : ''}>Hanya yang perlu dipesan</label></div></div>
+      ${l.length ? tabel(['Obat', ...bl.map(m => [bulanPendek(m), 1]), [`Prediksi ${bulanPendek(depan)}`, 1], ['Stok', 1], 'Keyakinan', ['Pesan', 1], ['Ikut', 1]], l.slice(0, n).map(r => { const o = r.obat, m = x.mutasi.get(o.id), j = jmlPesan(r); return [obatSel(o, r.habis == null ? 'Belum pernah terjual' : r.stok === 0 ? '<b class="salah">Kosong</b>' : r.habis > 365 ? 'Cukup lebih dari setahun' : `Cukup sampai ${tglTeks(tambahHari(hariIni(), r.habis))}`), ...bl.map(b => angka(m?.get(b)?.jual || 0)), r.p.yakin === 'belum' ? '' : `<b>${angka(r.p.qty)}</b><br><span class="kecil redup">${angka(r.p.bawah)} sampai ${angka(r.p.atas)}</span>`, angka(r.stok), cap(...yakinCap[r.p.yakin]), `<div class="deret"><input inputmode="numeric" value="${j}" data-c="ubahPesan" data-id="${esc(o.id)}" aria-label="Jumlah pesan ${esc(o.nama)}">${o.isi > 1 ? `<span class="kecil redup">${angka(j / o.isi, 1)} box</span>` : `<span class="kecil redup">${esc(o.satuan)}</span>`}</div>`, `<input type="checkbox" data-c="pilihPesan" data-id="${esc(o.id)}" aria-label="Ikutkan ${esc(o.nama)} dalam pesanan" ${U.abaikan[o.id] || !j ? '' : 'checked'}>`]; })) + lagi(n, l.length, 'prediksi') : kosong('Stok cukup sampai akhir bulan depan', 'Hilangkan centang di atas untuk melihat prediksi semua obat.')}
+      <details class="catatan" style="margin-top:26px"><summary><b>Dari mana angka ini?</b></summary><p style="margin-top:8px">Untuk setiap obat, aplikasi mencoba empat cara hitung: rata-rata tiga bulan, rata-rata yang lebih berat ke bulan terbaru, tren naik turun, dan pola musim tahun lalu. Masing-masing diuji dengan menebak bulan-bulan yang sudah lewat, lalu dipakai cara yang paling jarang meleset. Keyakinan tinggi berarti rata-rata meleset di bawah 15%, sedang di bawah 35%.</p><p style="margin-top:8px">Wabah, libur panjang, atau dokter baru yang buka praktik di dekat apotek tidak terbaca dari catatan, jadi periksa lagi angkanya sebelum memesan.</p></details>`;
+  };
+
+  /* Terlaris */
+  H.terlaris = () => {
+    const h = hariIni(), th = h.slice(0, 4), per = { 30: ['30 hari terakhir', tambahHari(h, -29)], 90: ['90 hari terakhir', tambahHari(h, -89)], tahun: [`Tahun ${th}`, `${th}-01-01`] }[U.periode], l = Inti.terlaris(ix(), per[1], h, U.urut), m = Inti.macet(ix()), n = Math.min(batas('laris'), 200) === 100 ? 20 : 200;
+    return `<div class="kepala"><div><h1>Obat paling dibutuhkan</h1><p>${per[0]}</p></div></div><div class="saring">${isian('periode', 'Periode', { pilih: { 30: '30 hari terakhir', 90: '90 hari terakhir', tahun: `Tahun ${th}` }, nilai: U.periode, lain: 'data-c="setU"' })}${isian('urut', 'Urutkan menurut', { pilih: { qty: 'Jumlah terjual', omzet: 'Nilai penjualan', laba: 'Laba kotor' }, nilai: U.urut, lain: 'data-c="setU"' })}</div>
+      <div class="dua"><div>${l.length ? peringkat(l.slice(0, n), U.urut) + (l.length > n ? '<p style="margin-top:14px"><button data-a="lebihBanyak" data-k="laris">Tampilkan semua</button></p>' : '') : kosong('Belum ada penjualan', 'Peringkat muncul setelah kasir dipakai.')}</div><div><h2>Tidak terjual 60 hari</h2><p class="redup" style="margin:6px 0 12px">Modal yang mengendap di rak.</p>${m.length ? tabel(['Obat', ['Sisa', 1], ['Nilai modal', 1]], m.slice(0, 50).map(r => [obatSel(r.obat, r.akhir ? `Terakhir ${tglTeks(r.akhir)}` : 'Belum pernah terjual'), angka(r.stok), rp(r.nilai)])) : kosong('Tidak ada', 'Semua obat yang ada stoknya terjual dalam 60 hari terakhir.')}</div></div>`;
+  };
+
+  /* Keuangan */
+  const TAB_UANG = [['keuangan', 'Laba rugi'], ['keuangan-penjualan', 'Riwayat penjualan'], ['keuangan-biaya', 'Biaya operasional'], ['keuangan-utang', 'Utang PBF']];
+  H.keuangan = p => {
+    const x = ix(), kepala = (j, k, t = '') => `<div class="kepala"><div><h1>${j}</h1>${k ? `<p>${k}</p>` : ''}</div>${t ? `<div class="deret">${t}</div>` : ''}</div>${tab(TAB_UANG, 'keuangan' + (p ? '-' + p : ''))}`;
+    if (p === 'penjualan') {
+      const dasar = S.jual.filter(j => j.t.startsWith(U.hariJual || U.bulan)).reverse(), n = batas('jual'), sah = dasar.filter(j => !j.batal);
+      return `${kepala('Riwayat penjualan', `${angka(sah.length)} transaksi, ${rp(sah.reduce((a, j) => a + j.total, 0))}`, '<button data-a="unduhJual">Unduh CSV</button>')}<div class="saring">${pilihBulan('bulan', U.bulan)}${isian('hariJual', 'Tanggal tertentu', { tipe: 'date', nilai: U.hariJual, lain: `data-c="setU" max="${hariIni()}"` })}</div>${dasar.length ? tabel(['Waktu', 'Nomor', 'Isi', ['Total', 1], 'Bayar', ''], dasar.slice(0, n).map(j => [`${tglTeks(j.t)} ${j.t.slice(11)}`, esc(j.no), j.items.slice(0, 2).map(i => `${esc(i.nama)} x${angka(i.qty)}`).join(', ') + (j.items.length > 2 ? `, +${j.items.length - 2}` : ''), j.batal ? `<s>${rp(j.total)}</s>` : rp(j.total), j.batal ? cap('Dibatalkan', 'bahaya') : METODE_BAYAR[j.metode], `<button data-a="lihatJual" data-id="${esc(j.id)}">Rincian</button>`])) + lagi(n, dasar.length, 'jual') : kosong('Tidak ada transaksi', 'Pilih bulan atau tanggal lain.')}`;
+    }
+    if (p === 'biaya') {
+      const l = S.biaya.filter(b => b.tgl.startsWith(U.bulan)).sort((a, b) => a.tgl < b.tgl ? 1 : -1);
+      return `${kepala('Biaya operasional', 'Gaji, listrik, sewa, dan biaya lain di luar belanja obat.', '<button class="utama" data-a="formBiaya">Catat biaya</button>')}<div class="saring">${pilihBulan('bulan', U.bulan)}</div>${l.length ? tabel(['Tanggal', 'Kategori', 'Keterangan', ['Jumlah', 1], ''], l.map(b => [tglTeks(b.tgl), esc(b.kategori), esc(b.ket), rp(b.jumlah), `<button class="polos" data-a="hapusBiaya" data-id="${esc(b.id)}" aria-label="Hapus biaya ${esc(b.kategori)}">Hapus</button>`]), ['Jumlah', '', '', rp(l.reduce((n, b) => n + b.jumlah, 0)), '']) : kosong('Belum ada biaya bulan ini', 'Tanpa biaya, laba bersih akan terlihat lebih besar dari kenyataan.')}`;
+    }
+    if (p === 'utang') {
+      const l = Inti.utang(x);
+      return `${kepala('Utang PBF', l.length ? `${l.length} faktur belum dibayar, total ${rp(l.reduce((n, m) => n + m.total, 0))}` : '')}${l.length ? tabel(['PBF dan nomor faktur', 'Tanggal faktur', 'Jatuh tempo', ['Total', 1], ''], l.map(m => [`<b>${esc(m.pbf)}</b><br><span class="redup">${esc(m.no)}</span>`, tglTeks(m.tgl), statusBayar(m), rp(m.total), `<button data-a="formLunas" data-id="${esc(m.id)}">Catat pembayaran</button>`])) : kosong('Semua faktur sudah lunas', 'Faktur dengan pembayaran tempo akan muncul di sini.')}`;
+    }
+    const a = Inti.labaRugi(x, U.bulan), lalu = geserBulan(U.bulan, -1), b = Inti.labaRugi(x, lalu), k = Inti.arusKas(x, U.bulan), adaLalu = b.n > 0;
+    const beda = (p1, p2) => !adaLalu || !p2 ? '' : `${p1 >= p2 ? 'naik' : 'turun'} ${angka(Math.abs(p1 - p2) / Math.abs(p2) * 100)}%`;
+    const br = (t, v, w, c = '') => [c ? `<b>${t}</b>` : t, c ? `<b>${rp(v)}</b>` : rp(v), adaLalu ? rp(w) : ''];
+    const kat = [...new Set([...a.biaya, ...b.biaya].map(z => z[0]))], ambil = (l, z) => (l.biaya.find(q => q[0] === z) || [0, 0])[1];
+    return `${kepala(`Laba bersih ${namaBulan(U.bulan)} ${rp(a.labaBersih)}`, `${U.bulan === kini() ? 'Bulan ini masih berjalan. ' : ''}${adaLalu ? `Dibanding ${namaBulan(lalu)}: ${beda(a.labaBersih, b.labaBersih) || 'belum bisa dibandingkan'}.` : ''}`, '<button data-a="unduhLaba">Unduh CSV</button><button data-a="cetakLaba">Cetak</button>')}<div class="saring">${pilihBulan('bulan', U.bulan)}</div>
+      <div id="laba">${tabel(['Laba rugi', [namaBulan(U.bulan), 1], [adaLalu ? namaBulan(lalu) : '', 1]], [br('Penjualan sebelum diskon', a.kotor, b.kotor), br('Diskon', -a.diskon, -b.diskon), br('Modal obat yang terjual', -a.hpp, -b.hpp), br('Laba kotor', a.labaKotor, b.labaKotor, 1), ...kat.map(z => br(esc(z), -ambil(a, z), -ambil(b, z))), br('Obat musnah, rusak, hilang, dan selisih retur', -a.susut, -b.susut), br('PPh Final', -a.pajak, -b.pajak)], [`Laba bersih`, rp(a.labaBersih), adaLalu ? rp(b.labaBersih) : ''])}</div>
+      <section><h2>Arus kas ${namaBulan(U.bulan)}</h2><p>Uang yang benar-benar masuk dan keluar. Berbeda dari laba karena belanja obat dibayar di waktu yang lain.</p>${tabel(['', ['Jumlah', 1]], [['Uang masuk dari penjualan', rp(k.masuk)], ['Pengembalian retur dari PBF', rp(k.retur)], ['Pembayaran faktur PBF', rp(-k.beli)], ['Biaya operasional', rp(-k.biaya)], ['Setoran pajak', rp(-k.pajak)]], ['Selisih kas', rp(k.selisih)])}</section>`;
+  };
+
+  /* Pajak */
+  H.pajak = () => {
+    const x = ix(), p = Inti.pajakTahun(x, U.tahun), th = +kini().slice(0, 4), awal = Math.min(+(x.mulai || hariIni()).slice(0, 4), th), thn = {}; for (let y = th; y >= awal; y--) thn[y] = y;
+    const lewat = p.bulan.find(b => b.kena > 0), badan = S.setelan.wp === 'badan', skala = Math.max(p.omzet, p.bebas * 1.2, 1);
+    const judul = badan ? `PPh Final ${U.tahun}: ${rp(p.pph)}` : lewat ? `Omzet ${U.tahun} lewat Rp500 juta sejak ${namaBulan(lewat.ym).split(' ')[0]}` : `Omzet ${U.tahun} masih di bawah Rp500 juta`;
+    const st = b => ({ lunas: cap(`Disetor ${b.setor ? tglTeks(b.setor.setor) : ''}`, 'baik'), telat: cap('Lewat batas setor', 'bahaya'), tagih: cap('Perlu disetor', 'awas'), jalan: cap('Bulan berjalan'), nihil: cap('Tidak ada pajak'), nanti: '' }[b.status]);
+    const ppn = S.masuk.filter(m => m.tgl.startsWith(String(U.tahun))).reduce((n, m) => n + (m.ppn || 0), 0);
+    return `<div class="kepala"><div><h1>${judul}</h1><p>${badan ? 'PPh Final 0,5% dihitung dari seluruh omzet.' : lewat ? 'Sejak itu, setiap rupiah omzet berikutnya kena PPh Final 0,5%.' : 'Untuk usaha perorangan, Rp500 juta pertama setiap tahun tidak kena PPh Final.'}</p></div><div class="deret"><button data-a="unduhPajak">Unduh CSV</button></div></div>
+      <div class="saring">${isian('tahun', 'Tahun pajak', { pilih: thn, nilai: U.tahun, lain: 'data-c="setTahun"' })}${isian('wp', 'Pemilik apotek', { pilih: { op: 'Perorangan', badan: 'PT atau badan usaha' }, nilai: S.setelan.wp, lain: 'data-c="setWp"' })}</div>
+      ${badan ? '' : `<div class="ukur" role="img" aria-label="Omzet ${rp(p.omzet)}, ${rp(Math.max(0, p.omzet - p.bebas))} di antaranya kena pajak"><i style="width:${Math.min(p.omzet, p.bebas) / skala * 100}%"></i>${p.omzet > p.bebas ? `<i style="width:${(p.omzet - p.bebas) / skala * 100}%"></i>` : ''}</div><div class="kunci"><span>Bebas pajak: ${rp(Math.min(p.omzet, p.bebas))}</span><span class="duga">Kena 0,5%: ${rp(Math.max(0, p.omzet - p.bebas))}</span></div>`}
+      <section>${tabel(['Bulan', ['Omzet sebelum diskon', 1], ['Bagian kena pajak', 1], ['PPh Final 0,5%', 1], 'Batas setor', 'Keadaan', ''], p.bulan.filter(b => b.ym <= kini()).map(b => [namaBulan(b.ym), rp(b.omzet), rp(b.kena), `<b>${rp(b.pph)}</b>`, b.pph ? tglTeks(b.tempo) : '', st(b), b.setor ? `<button class="polos" data-a="hapusSetor" data-id="${b.ym}">Batalkan</button>` : b.pph && b.ym < kini() ? `<button data-a="formSetor" data-id="${b.ym}">Catat setoran</button>` : '']), ['Jumlah', rp(p.omzet), rp(p.bulan.reduce((n, b) => n + b.kena, 0)), rp(p.pph), '', `Disetor ${rp(p.disetor)}`, ''])}<p style="margin-top:14px"><button data-a="formOmzetAwal">${p.awal ? `Omzet sebelum memakai aplikasi: ${rp(p.awal)}` : 'Isi omzet sebelum memakai aplikasi'}</button></p></section>
+      <section><h2>PPN</h2><div class="catatan ${p.omzet > Inti.BATAS_PKP * .8 ? 'awas' : ''}"><p>Omzet ${U.tahun} baru ${angka(p.omzet / Inti.BATAS_PKP * 100, 1)}% dari batas Rp4,8 miliar. Selama di bawah batas itu apotek boleh tidak menjadi PKP dan tidak memungut PPN dari pembeli. PPN yang dibayar ke PBF tahun ini ${rp(ppn)}, sudah masuk ke modal obat.</p></div></section>
+      <section><h2>Cara setor</h2><div class="catatan"><p>Buat kode billing di Coretax dengan kode akun pajak 411128 dan jenis setoran 420, bayar paling lambat tanggal 15 bulan berikutnya, lalu catat di sini. Bila tanggal 15 libur, batasnya hari kerja berikutnya.</p></div><div class="catatan"><p>Hitungan mengikuti PP 55/2022 yang diubah PP 20/2026, diperiksa Desember 2026. Halaman ini untuk apotek yang bukan PKP dan memakai PPh Final. Cocokkan dengan petugas pajak atau konsultan sebelum menyetor.</p></div></section>`;
+  };
+
+  /* Pengaturan */
+  const TAB_ATUR = [['pengaturan', 'Data apotek'], ['pengaturan-impor', 'Impor obat'], ['pengaturan-cadangan', 'Cadangan'], ['pengaturan-panduan', 'Panduan']];
+  H.pengaturan = p => {
+    const s = S.setelan, kepala = j => `<div class="kepala"><h1>${j}</h1></div>${tab(TAB_ATUR, 'pengaturan' + (p ? '-' + p : ''))}`;
+    if (p === 'impor') return `${kepala('Impor obat dari Excel')}<ol><li>Unduh contoh tabelnya, buka di Excel, lalu isi satu obat per baris. Obat dengan dua batch ditulis dua baris.</li><li>Blok seluruh tabel termasuk judulnya, salin, lalu tempel di kotak bawah. Bisa juga pilih file CSV.</li><li>Periksa hasil bacaannya sebelum disimpan.</li></ol><div class="deret" style="margin:16px 0"><button data-a="contohImpor">Unduh contoh tabel</button></div><div class="kisi"><div class="isian penuh"><label for="teksImpor">Tempel tabel di sini</label><textarea id="teksImpor" data-i="teksImpor"></textarea></div><div class="isian"><label for="fileImpor">Atau pilih file CSV</label><input type="file" id="fileImpor" accept=".csv,.txt" data-c="fileImpor"></div></div><div id="hasilImpor" style="margin-top:20px" aria-live="polite"></div>`;
+    if (p === 'cadangan') return `${kepala('Cadangan data')}<div class="dua"><div><h2>Simpan cadangan</h2><p class="redup" style="margin:8px 0 14px">Semua catatan hanya ada di browser komputer ini. Unduh cadangan setiap tutup toko dan simpan salinannya di flashdisk atau Google Drive. ${s.cadangan ? `Terakhir dicadangkan ${tglTeks(s.cadangan)}.` : 'Belum pernah dicadangkan.'}</p><button class="utama" data-a="cadangkan">Unduh cadangan</button></div><div><h2>Pulihkan</h2><p class="redup" style="margin:8px 0 14px">Isi file cadangan menggantikan semua catatan yang ada sekarang.</p><div class="isian"><label for="filePulih">Pilih file cadangan</label><input type="file" id="filePulih" accept=".json" data-c="filePulih"></div></div></div><section><h2>Mulai dengan data kosong</h2><p>${s.contoh ? 'Menghapus semua data contoh supaya apotek bisa mulai mencatat sendiri.' : 'Menghapus semua catatan apotek di komputer ini. Unduh cadangan dulu.'}</p><button class="hapus" data-a="mulaiKosong">${s.contoh ? 'Hapus data contoh' : 'Hapus semua catatan'}</button></section>`;
+    if (p === 'panduan') return `${kepala('Panduan')}<div class="dua"><div><h2>Pertama kali</h2><ol><li>Buka Cadangan, lalu hapus data contoh.</li><li>Isi nama apotek, izin, dan apoteker di Data apotek.</li><li>Impor daftar obat beserta stok dan tanggal kedaluwarsanya.</li><li>Di halaman Pajak, isi omzet tahun ini sebelum memakai aplikasi.</li></ol></div><div><h2>Setiap hari</h2><ol><li>Lihat Beranda untuk daftar yang perlu dikerjakan.</li><li>Catat semua penjualan di Kasir. Ambil batch yang disebut di nota.</li><li>Catat faktur di Barang masuk begitu kiriman PBF datang.</li><li>Unduh cadangan sebelum tutup.</li></ol></div></div><section><h2>Setiap bulan</h2><ol><li>Catat gaji, listrik, dan biaya lain di Keuangan.</li><li>Buka Prediksi untuk menyusun pesanan bulan depan.</li><li>Setor PPh Final sebelum tanggal 15 dan catat di Pajak.</li><li>Unduh Keluar masuk per bulan untuk golongan narkotika dan psikotropika sebagai bahan laporan SIPNAP.</li></ol></section><section><h2>Yang perlu diketahui</h2><p>Pakai aplikasi ini di satu komputer dan satu browser (Chrome atau Edge). Membersihkan data browser juga menghapus catatan, karena itu cadangan harian penting. Aplikasi tidak mengirim apa pun ke internet.</p></section>`;
+    return `${kepala('Data apotek')}<form data-s="simpanSetelan"><div class="kisi">${isian('sNama', 'Nama apotek', { nilai: s.nama, wajib: 1 })}${isian('sAlamat', 'Alamat', { nilai: s.alamat })}${isian('sTelp', 'Telepon', { nilai: s.telp })}${isian('sSia', 'Nomor izin apotek (SIA)', { nilai: s.sia })}${isian('sApoteker', 'Apoteker penanggung jawab', { nilai: s.apoteker })}${isian('sSipa', 'Nomor SIPA', { nilai: s.sipa })}${isian('sUntung', 'Target untung (%)', { nilai: s.untung, angka: 1, petunjuk: 'Dipakai untuk menyarankan harga jual saat harga PBF berubah' })}${isian('sCatatan', 'Kalimat di bawah struk', { nilai: s.catatanStruk })}</div><p class="salah" role="alert" id="salahSetelan"></p><p style="margin-top:18px"><button class="utama">Simpan</button></p></form>`;
+  };
+
+  /* ---------- Rute ---------- */
+  const MENU = [['beranda', 'Beranda'], ['kasir', 'Kasir'], ['obat', 'Obat dan stok'], ['masuk', 'Barang masuk'], ['kedaluwarsa', 'Kedaluwarsa'], ['prediksi', 'Prediksi'], ['terlaris', 'Terlaris'], ['keuangan', 'Keuangan'], ['pajak', 'Pajak'], ['pengaturan', 'Pengaturan']];
+  const KELOMPOK = { 'Setiap hari': ['beranda', 'kasir', 'obat', 'masuk'], 'Cek dan pesan': ['kedaluwarsa', 'prediksi', 'terlaris'], Uang: ['keuangan', 'pajak'], Aplikasi: ['pengaturan'] };
+  function tautanMenu(hal, lain = '') {
+    const mati = hal === 'kedaluwarsa' ? S.batch.filter(b => b.sisa > 0 && b.ed < hariIni()).length : 0;
+    return `<a href="#${hal}" ${hal === rute()[0] ? `aria-current="page" ${lain}` : ''}>${MENU.find(m => m[0] === hal)[1]}${mati ? `<b aria-label="${mati} batch kedaluwarsa">${mati}</b>` : ''}</a>`;
+  }
+  const rute = () => { const h = decodeURIComponent(location.hash.slice(1)) || 'beranda', i = h.indexOf('-'), a = i < 0 ? h : h.slice(0, i); return H[a] ? [a, i < 0 ? '' : h.slice(i + 1)] : ['beranda', '']; };
+  let ruteLama = '';
+  function gambar() {
+    const [a, p] = rute(), kunci = a + '-' + p;
+    const pita = S.setelan.contoh ? `<div class="pita"><p><b>Ini data contoh.</b> Nama, harga, dan transaksinya karangan, silakan dicoba sepuasnya.</p><a class="tombol" href="#pengaturan-panduan">Cara mulai memakai</a></div>` : '';
+    const web = TERBENAM ? '<div class="pita"><p><b>Versi coba dengan data contoh.</b> Silakan dicoba sepuasnya. Untuk dipakai sungguhan, gunakan file Aplikasi Apotek di komputer apotek.</p></div>' : DB.memori ? '<div class="pita"><p><b>Catatan tidak tersimpan.</b> Browser ini tidak mengizinkan penyimpanan, jadi perubahan hilang saat halaman ditutup. Buka dengan Chrome atau Edge.</p></div>' : '';
+    let isi;
+    try { isi = H[a](p); } catch (e) { console.error(e); isi = `<div class="kepala"><h1>Halaman ini gagal dibuka</h1></div>${kosong('Data tetap aman', 'Muat ulang halaman. Kalau terulang, unduh cadangan lalu kirim ke pembuat aplikasi.', '<a class="tombol" href="#pengaturan-cadangan">Buka Cadangan</a>')}`; }
+    $('#isi').innerHTML = (web || pita) + isi;
+    $('#merek').textContent = S.setelan.nama;
+    $('#nav').innerHTML = MENU.map(m => tautanMenu(m[0])).join('');
+    $('#bawah').innerHTML = [['beranda', 'Beranda'], ['kasir', 'Kasir'], ['obat', 'Obat'], ['prediksi', 'Prediksi']].map(([h, t]) => `<a href="#${h}" ${h === a ? 'aria-current="page"' : ''}>${t}</a>`).join('') + `<button data-a="menu" aria-haspopup="dialog" ${['beranda', 'kasir', 'obat', 'prediksi'].includes(a) ? '' : 'aria-current="page"'}>Menu</button>`;
+    document.title = `${(MENU.find(m => m[0] === a) || MENU[0])[1]} | ${S.setelan.nama}`;
+    if (kunci !== ruteLama) { window.scrollTo(0, 0); if (ruteLama) $('#isi').focus({ preventScroll: true }); ruteLama = kunci; }
+    if (a === 'kasir' && LEBAR.matches) $('#cariKasir').focus();
+  }
+
+  /* ---------- Formulir ---------- */
+  const nilai = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+  function salah(id, teks, fokus) { const e = document.getElementById(id); if (e) e.textContent = teks; if (fokus) { const f = document.getElementById(fokus); if (f) { f.setAttribute('aria-invalid', 'true'); f.focus(); } } return false; }
+  const kaki = (t, k = '') => `<p class="salah" role="alert" id="salahDlg"></p><div class="kaki"><button type="button" data-a="tutup">Batal</button><button class="utama ${k}">${t}</button></div>`;
+  const batchById = id => S.batch.find(b => b.id === id);
+
+  const A = {
+    tutup, lanjutYakin: async () => { const f = yakinLanjut; yakinLanjut = null; tutup(); if (f) await f(); },
+    menu: () => dialog('Menu', `<button data-a="tutup">Tutup</button><nav class="menu" aria-label="Semua halaman">${Object.entries(KELOMPOK).map(([k, isi]) => `<div><h3>${k}</h3>${isi.map(h => tautanMenu(h, 'autofocus')).join('')}</div>`).join('')}</nav>`, 'laci'),
+    lebihBanyak: b => { U.batas[b.dataset.k] = batas(b.dataset.k) + 100; const y = scrollY; gambar(); scrollTo(0, y); },
+    contohTanya: b => { $('#q').value = b.textContent; F.tanya(); },
+
+    tambahKeranjang: b => { masukKeranjang(b.dataset.id); },
+    tambah: b => ubahQty(b.dataset.id, 1), kurang: b => ubahQty(b.dataset.id, -1),
+    buang: b => { U.keranjang = U.keranjang.filter(k => k.id !== b.dataset.id); segarNota(keCari()); },
+    kosongkan: () => { kosongkanNota(); segarNota(keCari()); },
+    uangPas: b => { U.bayar = +b.dataset.n; $('#bayar').value = angka(U.bayar); segarTotal(); },
+    cetakStruk: b => cetak(strukHTML(S.jual.find(j => j.id === b.dataset.id)), true),
+    lihatJual: b => {
+      const j = S.jual.find(z => z.id === b.dataset.id), no = id => (batchById(id) || {}).no || '';
+      dialog(`Transaksi ${esc(j.no)}`, `<div class="susun"><p class="redup">${tglTeks(j.t)} ${j.t.slice(11)}, ${METODE_BAYAR[j.metode]}${j.batal ? '. Dibatalkan ' + tglTeks(j.batalT) : ''}</p>${tabel(['Obat', ['Jumlah', 1], ['Harga', 1], ['Subtotal', 1]], j.items.map(i => [`<b>${esc(i.nama)}</b><br><span class="kecil redup">Batch ${i.alok.map(z => esc(no(z.batchId))).join(', ')}</span>`, angka(i.qty), rp(i.harga), rp(i.qty * i.harga)]), [j.diskon ? `Total setelah diskon ${rp(j.diskon)}` : 'Total', '', '', rp(j.total)])}${j.resep ? `<p>${j.resep.dasar === 'resep' ? `Resep ${esc(j.resep.no)}, ${esc(j.resep.dokter)}, pasien ${esc(j.resep.pasien)}` : 'Diserahkan sebagai obat wajib apotek'}</p>` : ''}<div class="kaki">${!j.batal && j.t.startsWith(kini()) ? `<button class="hapus" data-a="batalJual" data-id="${esc(j.id)}">Batalkan transaksi</button>` : ''}<button data-a="cetakStruk" data-id="${esc(j.id)}">Cetak struk</button><button data-a="tutup">Tutup</button></div>${!j.batal && !j.t.startsWith(kini()) ? '<p class="kecil redup">Transaksi bulan lalu sudah masuk laporan dan pajak, jadi tidak bisa dibatalkan.</p>' : ''}</div>`, true);
+    },
+    batalJual: b => {
+      const j = S.jual.find(z => z.id === b.dataset.id);
+      yakin('Batalkan transaksi ini?', `Stok obat di transaksi ${esc(j.no)} dikembalikan dan ${rp(j.total)} dikeluarkan dari penjualan. Catatannya tetap ada dengan tanda dibatalkan.`, 'Batalkan transaksi', async () => {
+        const ub = new Map();
+        for (const i of j.items) for (const a of i.alok) { const bt = ub.get(a.batchId) || { ...batchById(a.batchId) }; bt.sisa += a.qty; ub.set(a.batchId, bt); }
+        if (await simpan({ jual: [{ ...j, batal: true, batalT: Inti.waktu(new Date()) }], batch: [...ub.values()] }, 'Transaksi dibatalkan, stok dikembalikan.')) gambar();
+      }, true);
+    },
+
+    formObat: b => {
+      const o = b.dataset.id ? ix().obat.get(b.dataset.id) : null, awal = !o;
+      dialog(o ? 'Ubah data obat' : 'Tambah obat', `<form data-s="simpanObat" data-id="${o ? esc(o.id) : ''}" novalidate><div class="kisi">${isian('oNama', 'Nama dan kekuatan obat', { nilai: o ? o.nama : '', penuh: 1, lain: 'placeholder="Paracetamol 500 mg"' })}${isian('oGol', 'Golongan', { pilih: GOL, nilai: o ? o.golongan : 'bebas' })}${isian('oSatuan', 'Satuan jual', { nilai: o ? o.satuan : 'strip', petunjuk: 'strip, tablet, botol, tube, sachet' })}${isian('oHarga', 'Harga jual per satuan (Rp)', { nilai: o ? uangIsi(o.harga) : '', kelas: 'uang' })}${isian('oIsi', 'Isi satu box', { nilai: o ? o.isi : 1, angka: 1, petunjuk: 'Pesanan dibulatkan ke box utuh' })}${isian('oMin', 'Stok minimum', { nilai: o ? o.min : 0, angka: 1, petunjuk: '0 berarti ikut prediksi' })}${isian('oRak', 'Rak', { nilai: o ? o.rak : '' })}${isian('oBarcode', 'Barcode', { nilai: o ? o.barcode : '' })}</div>${awal ? `<h3>Stok yang sudah ada (boleh dikosongkan)</h3><div class="kisi">${isian('aQty', 'Jumlah', { angka: 1 })}${isian('aEd', 'Kedaluwarsa', { lain: 'placeholder="08/2028"' })}${isian('aBatch', 'Nomor batch', {})}${isian('aHpp', 'Modal per satuan (Rp)', { angka: 1 })}</div>` : ''}${kaki('Simpan obat')}</form>`, true);
+      $('#oNama').focus();
+    },
+    formStokAwal: b => { const o = ix().obat.get(b.dataset.id); dialog(`Tambah stok awal ${esc(o.nama)}`, `<form data-s="simpanStokAwal" data-id="${esc(o.id)}" novalidate><p class="redup">Untuk stok yang sudah ada sebelum memakai aplikasi. Kiriman PBF dicatat di Barang masuk.</p><div class="kisi">${isian('aQty', `Jumlah (${esc(o.satuan)})`, { angka: 1 })}${isian('aEd', 'Kedaluwarsa', { lain: 'placeholder="08/2028"' })}${isian('aBatch', 'Nomor batch', {})}${isian('aHpp', 'Modal per satuan (Rp)', { angka: 1 })}</div>${kaki('Tambah stok')}</form>`); $('#aQty').focus(); },
+    arsip: async b => { const o = ix().obat.get(b.dataset.id), a = o.aktif === false; if (await simpan({ obat: [{ ...o, aktif: a }] }, a ? 'Obat dijual lagi.' : 'Obat tidak muncul lagi di kasir. Riwayatnya tetap ada.')) gambar(); },
+    formSesuai: b => {
+      const x = batchById(b.dataset.id), o = ix().obat.get(x.obatId), lewat = x.ed < hariIni();
+      dialog(`${esc(o.nama)}, batch ${esc(x.no)}`, `<form data-s="simpanSesuai" data-id="${esc(x.id)}" novalidate><p class="redup">Kedaluwarsa ${tglTeks(x.ed)}. Tercatat ${angka(x.sisa)} ${esc(o.satuan)}, modal ${rp(x.hpp)} per ${esc(o.satuan)}.</p>${isian('xJenis', 'Yang terjadi', { pilih: { ...(lewat ? { musnah: 'Dimusnahkan', retur: 'Diretur ke PBF' } : { retur: 'Diretur ke PBF', musnah: 'Dimusnahkan' }), rusak: 'Rusak', hilang: 'Hilang', opname: 'Jumlah fisik berbeda dari catatan' }, nilai: lewat ? 'musnah' : 'retur', lain: 'data-c="jenisSesuai"' })}<div class="kisi">${isian('xQty', 'Jumlah yang keluar', { nilai: x.sisa, angka: 1 })}<div id="kotakKembali">${isian('xKembali', 'Uang kembali dari PBF (Rp)', { kelas: 'uang' })}</div></div>${isian('xKet', 'Catatan', {})}${kaki('Simpan perubahan stok')}</form>`);
+      C.jenisSesuai($('#xJenis'));
+    },
+
+    tambahBaris: () => { U.faktur.baris.push(barisKosong()); $('#baris').innerHTML = barisFaktur(); $(`#b${U.faktur.baris.length - 1}nama`).focus(); },
+    hapusBaris: b => { U.faktur.baris.splice(+b.dataset.n, 1); if (!U.faktur.baris.length) U.faktur.baris.push(barisKosong()); $('#baris').innerHTML = barisFaktur(); $('#totalFaktur').textContent = rp(hitungFaktur().total); },
+    buangFaktur: () => yakin('Buang isian faktur ini?', 'Semua baris yang belum disimpan akan hilang.', 'Buang isian', () => { U.faktur = null; location.hash = 'masuk'; }, true),
+    lihatFaktur: b => {
+      const m = S.masuk.find(z => z.id === b.dataset.id), utuh = m.items.every(i => { const z = batchById(i.batchId); return z && z.sisa === z.awal; });
+      dialog(`Faktur ${esc(m.no)}`, `<div class="susun"><p class="redup">${esc(m.pbf)}, ${tglTeks(m.tgl)}. ${m.lunas ? `Dibayar ${tglTeks(m.lunas)}.` : `Jatuh tempo ${tglTeks(m.tempo)}.`} PPN di dalamnya ${rp(m.ppn)}.</p>${tabel(['Obat', 'Batch', 'ED', ['Jumlah', 1], ['Modal satuan', 1], ['Total', 1]], m.items.map(i => [esc(i.nama), esc(i.batch), edTeks(i.ed), angka(i.qty), rp(i.hpp), rp(i.total)]), ['Total', '', '', '', '', rp(m.total)])}<div class="kaki">${utuh ? `<button class="hapus" data-a="hapusFaktur" data-id="${esc(m.id)}">Hapus faktur</button>` : ''}${m.lunas ? '' : `<button data-a="formLunas" data-id="${esc(m.id)}">Catat pembayaran</button>`}<button data-a="tutup">Tutup</button></div></div>`, true);
+    },
+    hapusFaktur: b => { const m = S.masuk.find(z => z.id === b.dataset.id); yakin('Hapus faktur ini?', `Faktur ${esc(m.no)} dan ${m.items.length} batch stok dari faktur itu akan dihapus. Tidak bisa dikembalikan.`, 'Hapus faktur', async () => { if (await simpan({ hapus: { masuk: [m.id], batch: m.items.map(i => i.batchId) } }, 'Faktur dihapus.')) gambar(); }, true); },
+    formLunas: b => { const m = S.masuk.find(z => z.id === b.dataset.id); dialog('Catat pembayaran faktur', `<form data-s="simpanLunas" data-id="${esc(m.id)}"><p>${esc(m.pbf)}, faktur ${esc(m.no)}, ${rp(m.total)}.</p>${isian('lTgl', 'Tanggal dibayar', { tipe: 'date', nilai: hariIni(), lain: `max="${hariIni()}" min="${m.tgl}" required` })}${kaki('Tandai lunas')}</form>`); },
+    pakaiHarga: async b => { const o = ix().obat.get(b.dataset.id); if (await simpan({ obat: [{ ...o, harga: +b.dataset.n }] })) { b.closest('td').textContent = `Diubah ke ${rp(+b.dataset.n)}`; } },
+
+    salinPesan: () => { const l = terpilih(); if (!l.length) return kabar('Belum ada obat yang dipilih.', true); const biasa = l.filter(r => !KHUSUS(r.obat.golongan)); salin(`Pesanan ${S.setelan.nama}, ${tglTeks(hariIni())}\n\n` + biasa.map((r, i) => `${i + 1}. ${r.obat.nama}: ${jumlahPesan(r)}`).join('\n')); if (biasa.length < l.length) kabar('Tersalin tanpa narkotika dan psikotropika, karena perlu surat pesanan khusus.'); },
+    unduhPesan: () => unduhCSV(`pesanan-${hariIni()}.csv`, [['Obat', 'Golongan', 'Stok', `Prediksi ${namaBulan(geserBulan(kini(), 1))}`, 'Pesan', 'Satuan', 'Box', 'Perkiraan harga'], ...terpilih().map(r => [r.obat.nama, GOL[r.obat.golongan], r.stok, r.p.qty, jmlPesan(r), r.obat.satuan, +(jmlPesan(r) / (r.obat.isi || 1)).toFixed(1), Math.round(jmlPesan(r) * Inti.hppAkhir(ix(), r.obat.id))])]),
+    formSP: () => { const l = terpilih(), k = l.filter(r => KHUSUS(r.obat.golongan)); if (l.length === k.length) return kabar('Belum ada obat yang dipilih untuk surat pesanan biasa.', true); dialog('Buat surat pesanan', `<form data-s="cetakSP"><div class="kisi">${isian('spPbf', 'Kepada PBF', { lain: 'list="dPbf2"', wajib: 1 })}<datalist id="dPbf2">${[...new Set(S.masuk.map(m => m.pbf))].map(p => `<option value="${esc(p)}">`).join('')}</datalist>${isian('spNo', 'Nomor surat', { nilai: `SP/${hariIni().replace(/-/g, '')}` })}</div><p class="redup">${l.length - k.length} obat akan dicetak. Surat perlu ditandatangani apoteker.</p>${k.length ? `<div class="catatan awas"><p>${k.map(r => esc(r.obat.nama)).join(', ')} tidak ikut. Narkotika dan psikotropika perlu surat pesanan khusus yang terpisah.</p></div>` : ''}${kaki('Cetak surat')}</form>`); },
+
+    unduhMutasi: () => unduhCSV(`keluar-masuk-${U.bulan}.csv`, [['Obat', 'Golongan', 'Satuan', 'Stok awal', 'Masuk', 'Terjual', 'Penyesuaian', 'Stok akhir'], ...dataMutasi().map(r => [r.obat.nama, GOL[r.obat.golongan], r.obat.satuan, r.awal, r.masuk, r.jual, r.sesuai, r.akhir])]),
+    unduhJual: () => unduhCSV(`penjualan-${U.hariJual || U.bulan}.csv`, [['Tanggal', 'Jam', 'Nomor', 'Obat', 'Jumlah', 'Harga', 'Subtotal', 'Diskon transaksi', 'Bayar', 'Keadaan'], ...S.jual.filter(j => j.t.startsWith(U.hariJual || U.bulan)).flatMap(j => j.items.map((i, n) => [j.t.slice(0, 10), j.t.slice(11), j.no, i.nama, i.qty, i.harga, i.qty * i.harga, n ? 0 : j.diskon, METODE_BAYAR[j.metode], j.batal ? 'Dibatalkan' : 'Sah']))]),
+    unduhLaba: () => { const a = Inti.labaRugi(ix(), U.bulan), k = Inti.arusKas(ix(), U.bulan); unduhCSV(`laba-rugi-${U.bulan}.csv`, [['Laba rugi', namaBulan(U.bulan)], ['Penjualan sebelum diskon', a.kotor], ['Diskon', -a.diskon], ['Modal obat yang terjual', -Math.round(a.hpp)], ['Laba kotor', Math.round(a.labaKotor)], ...a.biaya.map(b => [b[0], -b[1]]), ['Obat musnah, rusak, hilang, selisih retur', -Math.round(a.susut)], ['PPh Final', -a.pajak], ['Laba bersih', Math.round(a.labaBersih)], [], ['Arus kas', ''], ['Penjualan', k.masuk], ['Retur', k.retur], ['Faktur PBF', -k.beli], ['Biaya', -k.biaya], ['Pajak', -k.pajak], ['Selisih kas', k.selisih]]); },
+    cetakLaba: () => cetak(`<div class="kop"><h1>${esc(S.setelan.nama)}</h1><p>${esc(S.setelan.alamat)}</p></div><h2>Laporan laba rugi ${namaBulan(U.bulan)}</h2>${$('#laba').innerHTML}`),
+    formBiaya: () => { dialog('Catat biaya', `<form data-s="simpanBiaya" novalidate><div class="kisi">${isian('gTgl', 'Tanggal', { tipe: 'date', nilai: hariIni(), lain: `max="${hariIni()}"` })}${isian('gKat', 'Kategori', { pilih: Object.fromEntries(KATEGORI_BIAYA.map(k => [k, k])) })}${isian('gJml', 'Jumlah (Rp)', { kelas: 'uang' })}${isian('gKet', 'Keterangan', {})}</div>${kaki('Simpan biaya')}</form>`); $('#gJml').focus(); },
+    hapusBiaya: b => { const g = S.biaya.find(z => z.id === b.dataset.id); yakin('Hapus biaya ini?', `${esc(g.kategori)} ${rp(g.jumlah)}, ${tglTeks(g.tgl)}.`, 'Hapus biaya', async () => { if (await simpan({ hapus: { biaya: [g.id] } }, 'Biaya dihapus.')) gambar(); }, true); },
+
+    unduhPajak: () => { const p = Inti.pajakTahun(ix(), U.tahun); unduhCSV(`pph-final-${U.tahun}.csv`, [['Bulan', 'Omzet sebelum diskon', 'Omzet kumulatif', 'Bagian kena pajak', 'PPh Final', 'Batas setor', 'Tanggal setor', 'Jumlah disetor', 'NTPN'], ...p.bulan.filter(b => b.ym <= kini()).map(b => [namaBulan(b.ym), b.omzet, b.kumulatif, b.kena, b.pph, b.tempo, b.setor ? b.setor.setor : '', b.setor ? b.setor.jumlah : 0, b.setor ? b.setor.ntpn : ''])]); },
+    formSetor: b => { const m = Inti.pajakTahun(ix(), +b.dataset.id.slice(0, 4)).bulan[+b.dataset.id.slice(5) - 1]; dialog(`Setoran PPh Final ${namaBulan(m.ym)}`, `<form data-s="simpanSetor" data-id="${m.ym}" novalidate><div class="kisi">${isian('tTgl', 'Tanggal setor', { tipe: 'date', nilai: hariIni(), lain: `max="${hariIni()}"` })}${isian('tJml', 'Jumlah (Rp)', { nilai: uangIsi(m.pph), kelas: 'uang' })}${isian('tNtpn', 'NTPN', { petunjuk: 'Nomor di bukti penerimaan negara' })}</div><p class="redup">Ini hanya pencatatan. Pembayarannya tetap lewat bank atau Coretax.</p>${kaki('Simpan catatan setoran')}</form>`); },
+    hapusSetor: b => yakin('Batalkan catatan setoran?', `Catatan setoran ${namaBulan(b.dataset.id)} dihapus dari aplikasi.`, 'Hapus catatan', async () => { if (await simpan({ hapus: { pajak: [b.dataset.id] } }, 'Catatan setoran dihapus.')) gambar(); }, true),
+    formOmzetAwal: () => dialog(`Omzet ${U.tahun} sebelum memakai aplikasi`, `<form data-s="simpanOmzetAwal"><p class="redup">Supaya batas Rp500 juta dihitung dari awal tahun, bukan dari hari pertama aplikasi dipakai.</p>${isian('oa', 'Jumlah omzet (Rp)', { nilai: uangIsi((S.setelan.omzetAwal || {})[U.tahun]), kelas: 'uang' })}${kaki('Simpan omzet')}</form>`),
+
+    contohImpor: () => unduhCSV('contoh-impor-obat.csv', [['Nama obat', 'Golongan', 'Satuan', 'Isi per box', 'Harga jual', 'Harga beli', 'Stok', 'No batch', 'Kedaluwarsa', 'Stok minimum', 'Rak', 'Barcode'], ['Paracetamol 500 mg', 'bebas', 'strip', 10, 5000, 3600, 120, 'AB1234', '08/2028', 0, 'A1', ''], ['Amoxicillin 500 mg', 'keras', 'strip', 10, 9000, 6400, 80, 'CD5678', '03/2028', 0, 'C2', '']]),
+    simpanImpor: async () => {
+      const h = Inti.bacaImpor(U.impor || ''), baik = h.baris.filter(b => !b.salah.length), obat = new Map(S.obat.map(o => [o.nama.toLowerCase(), o])), baru = [], batch = [];
+      for (const { data: d } of baik) {
+        let o = obat.get(d.nama.toLowerCase());
+        if (!o) { o = { id: idBaru('o'), nama: d.nama, golongan: d.golongan, satuan: d.satuan, isi: d.isi, harga: d.harga, min: d.min, rak: d.rak, barcode: d.barcode, aktif: true }; obat.set(d.nama.toLowerCase(), o); baru.push(o); }
+        if (d.stok > 0) batch.push({ id: idBaru('b'), obatId: o.id, no: d.batch, ed: d.ed, hpp: d.hpp, awal: d.stok, sisa: d.stok, masukId: null, tgl: hariIni() });
+      }
+      if (await simpan({ obat: baru, batch }, `${baru.length} obat baru dan ${batch.length} batch stok tersimpan.`)) { U.impor = ''; location.hash = 'obat'; }
+    },
+    cadangkan: async () => { const isi = JSON.stringify({ aplikasi: 'apotek', versi: 1, dibuat: Inti.waktu(new Date()), data: { ...S, setelan: { ...S.setelan, cadangan: hariIni() } } }); if (await unduh(`cadangan-apotek-${hariIni()}.json`, isi, 'application/json')) { if (await simpan({ setelan: { ...S.setelan, cadangan: hariIni() } }, 'Cadangan terunduh. Simpan juga di flashdisk atau Google Drive.')) gambar(); } },
+    mulaiKosong: () => {
+      if (S.setelan.contoh) yakin('Hapus data contoh?', 'Aplikasi mulai dari kosong dan siap diisi data apotek sendiri. Perubahan yang dibuat di atas data contoh ikut terhapus.', 'Hapus data contoh', kosongkanSemua, true);
+      else dialog('Hapus semua catatan?', `<form data-s="hapusSemua" novalidate><p>${angka(S.obat.length)} obat, ${angka(S.jual.length)} transaksi, dan ${angka(S.masuk.length)} faktur akan hilang dari komputer ini. Hanya bisa kembali lewat file cadangan.</p>${isian('hYakin', 'Ketik HAPUS untuk melanjutkan', {})}${kaki('Hapus semua catatan', 'hapus')}</form>`);
+    },
+  };
+  const jumlahPesan = r => { const n = jmlPesan(r), i = r.obat.isi || 1; return i > 1 && n % i === 0 ? `${angka(n / i)} box (${angka(n)} ${r.obat.satuan})` : `${angka(n)} ${r.obat.satuan}`; };
+  async function kosongkanSemua() {
+    const baru = { obat: [], batch: [], jual: [], masuk: [], sesuai: [], biaya: [], pajak: [], setelan: { id: 'setelan', contoh: false, nama: S.setelan.contoh ? 'Apotek' : S.setelan.nama, alamat: '', telp: '', sia: '', apoteker: '', sipa: '', wp: S.setelan.wp, untung: 30, omzetAwal: {}, cadangan: null, catatanStruk: 'Semoga lekas sembuh.' } };
+    if (await simpan({ ganti: baru }, 'Aplikasi sudah kosong. Isi data apotek dulu.')) { bersihkanU(); if (location.hash === '#pengaturan') gambar(); else location.hash = 'pengaturan'; }
+  }
+  function bersihkanU() { kosongkanNota(); U.pesanan = {}; U.abaikan = {}; U.faktur = null; U.jawab = null; U.cari = ''; U.gol = ''; U.bulan = kini(); U.tahun = +kini().slice(0, 4); }
+  function kosongkanNota() { U.keranjang = []; U.diskon = 0; U.bayar = 0; U.metode = 'tunai'; U.resep = { dasar: '', no: '', dokter: '', pasien: '' }; }
+  function masukKeranjang(id) { const k = U.keranjang.find(z => z.id === id), st = Inti.stokLayak(ix(), id); if (k) { if (k.qty >= st) return kabar(`Stok hanya ${angka(st)}.`, true); k.qty++; } else { if (!st) return kabar('Stok kosong.', true); U.keranjang.push({ id, qty: 1 }); } const c = $('#cariKasir'); c.value = ''; $('#hasilKasir').innerHTML = hasilKasir(''); segarNota(keCari()); }
+  function ubahQty(id, d) { const k = U.keranjang.find(z => z.id === id), st = Inti.stokLayak(ix(), id); if (k.qty + d < 1) return; if (k.qty + d > st) return kabar(`Stok hanya ${angka(st)}.`, true); k.qty += d; segarNota(`.jml [data-a=${d > 0 ? 'tambah' : 'kurang'}][data-id="${id}"]`); }
+  function segarTotal() { const { total } = hitungNota(); $('#total').textContent = $('#totalTombol').textContent = rp(total); if ($('#kembali')) $('#kembali').textContent = rp(Math.max(0, U.bayar - total)); }
+
+  /* Kirim formulir */
+  const bacaStokAwal = (wajib) => {
+    const q = nilai('aQty'); if (!q && !wajib) return null;
+    const qty = bacaAngka(q), ed = bacaED(nilai('aEd')), hpp = nilai('aHpp') ? bacaAngka(nilai('aHpp')) : 0;
+    if (!Number.isInteger(qty) || qty < 1) return salah('salahDlg', 'Jumlah stok harus bilangan bulat di atas nol.', 'aQty');
+    if (!ed) return salah('salahDlg', 'Tulis tanggal kedaluwarsa seperti di kemasan, misalnya 08/2028.', 'aEd');
+    if (Number.isNaN(hpp) || hpp < 0) return salah('salahDlg', 'Modal per satuan harus angka.', 'aHpp');
+    return { id: idBaru('b'), no: nilai('aBatch') || 'AWAL', ed, hpp, awal: qty, sisa: qty, masukId: null, tgl: hariIni() };
+  };
+  const F = {
+    tanya: () => { const q = $('#q').value.trim(); if (!q) { U.jawab = null; $('#jawab').innerHTML = ''; return; } U.jawab = { q, ...Inti.tanya(ix(), q) }; $('#jawab').innerHTML = jawabHTML(); },
+    simpanJual: async () => {
+      if (F.sibuk) return;
+      const x = ix(), { diskon, total, kotor } = hitungNota(), items = [], ub = [];
+      if (!U.keranjang.length) return;
+      const gol = U.keranjang.map(k => x.obat.get(k.id).golongan), khusus = gol.some(KHUSUS), r = { ...U.resep, dasar: khusus ? 'resep' : U.resep.dasar };
+      if ((khusus || gol.includes('keras')) && !r.dasar) return salah('salahKasir', 'Pilih dulu: resep dokter atau obat wajib apotek.', 'dasarResep');
+      if (khusus && !(r.no && r.dokter && r.pasien)) return salah('salahKasir', 'Nomor resep, dokter, dan pasien wajib diisi untuk narkotika dan psikotropika.', !r.no ? 'rNo' : !r.dokter ? 'rDokter' : 'rPasien');
+      if (r.dasar === 'resep' && !khusus && gol.includes('keras') && !r.dokter) return salah('salahKasir', 'Isi nama dokter yang menulis resep.', 'rDokter');
+      if (U.diskon > kotor) return salah('salahKasir', 'Diskon lebih besar dari harga barang.', 'diskon');
+      if (U.metode === 'tunai' && U.bayar < total) return salah('salahKasir', U.bayar ? `Uang diterima kurang ${rp(total - U.bayar)}.` : 'Isi uang yang diterima.', 'bayar');
+      for (const k of U.keranjang) {
+        const o = x.obat.get(k.id), a = Inti.ambilFEFO(Inti.batchObat(x, k.id), k.qty, hariIni());
+        if (a.kurang) return salah('salahKasir', `Stok ${o.nama} tidak cukup.`);
+        for (const z of a.alok) { const b = batchById(z.batchId); ub.push({ ...b, sisa: b.sisa - z.qty }); }
+        items.push({ obatId: o.id, nama: o.nama, satuan: o.satuan, qty: k.qty, harga: o.harga, alok: a.alok });
+      }
+      const awalan = hariIni().slice(2).replace(/-/g, ''); let urut = 0;
+      for (let i = S.jual.length - 1; i >= 0 && i > S.jual.length - 3000; i--) if (S.jual[i].no.startsWith(awalan + '-')) urut = Math.max(urut, +S.jual[i].no.split('-')[1]);
+      const j = { id: idBaru('j'), no: `${awalan}-${String(urut + 1).padStart(3, '0')}`, t: Inti.waktu(new Date()), items, diskon, total, bayar: U.metode === 'tunai' ? U.bayar : total, metode: U.metode, resep: khusus || gol.includes('keras') ? r : null, batal: false };
+      F.sibuk = true;
+      try { if (!await simpan({ jual: [j], batch: ub })) return; } finally { F.sibuk = false; }
+      kosongkanNota(); segarNota(); $('#hasilKasir').innerHTML = hasilKasir('');
+      dialog(j.bayar > j.total ? `Kembalian ${rp(j.bayar - j.total)}` : 'Transaksi tersimpan', `<div class="susun">${strukHTML(j)}<div class="kaki"><button data-a="cetakStruk" data-id="${j.id}">Cetak struk</button><button class="utama" data-a="tutup" autofocus>Transaksi berikutnya</button></div></div>`);
+    },
+    simpanObat: async f => {
+      const id = f.dataset.id, lama = id ? ix().obat.get(id) : null, nama = nilai('oNama'), harga = bacaAngka(nilai('oHarga')), isi = bacaAngka(nilai('oIsi') || '1'), min = bacaAngka(nilai('oMin') || '0');
+      if (!nama) return salah('salahDlg', 'Isi nama obat.', 'oNama');
+      const kembar = cariNama(nama); if (kembar && kembar.id !== id) return salah('salahDlg', 'Obat dengan nama ini sudah ada.', 'oNama');
+      if (!(harga > 0)) return salah('salahDlg', 'Isi harga jual.', 'oHarga');
+      if (!Number.isInteger(isi) || isi < 1) return salah('salahDlg', 'Isi satu box harus bilangan bulat, minimal 1.', 'oIsi');
+      if (!Number.isInteger(min) || min < 0) return salah('salahDlg', 'Stok minimum harus bilangan bulat.', 'oMin');
+      const o = { ...(lama || { id: idBaru('o'), aktif: true }), nama, golongan: nilai('oGol'), satuan: nilai('oSatuan') || 'strip', harga, isi, min, rak: nilai('oRak'), barcode: nilai('oBarcode') }, b = lama ? null : bacaStokAwal(false);
+      if (b === false) return;
+      if (await simpan({ obat: [o], batch: b ? [{ ...b, obatId: o.id }] : [] }, 'Obat tersimpan.')) { tutup(); gambar(); }
+    },
+    simpanStokAwal: async f => { const b = bacaStokAwal(true); if (b && await simpan({ batch: [{ ...b, obatId: f.dataset.id }] }, 'Stok ditambahkan.')) { tutup(); gambar(); } },
+    simpanSesuai: async f => {
+      const b = batchById(f.dataset.id), jenis = nilai('xJenis'), q = bacaAngka(nilai('xQty'));
+      if (!Number.isInteger(q) || q < 0) return salah('salahDlg', 'Jumlah harus bilangan bulat.', 'xQty');
+      const beda = jenis === 'opname' ? q - b.sisa : -q;
+      if (!beda) return salah('salahDlg', jenis === 'opname' ? 'Jumlahnya sama dengan catatan, tidak ada yang perlu diubah.' : 'Isi jumlah yang keluar.', 'xQty');
+      if (b.sisa + beda < 0) return salah('salahDlg', `Batch ini hanya tersisa ${angka(b.sisa)}.`, 'xQty');
+      const x = { id: idBaru('x'), t: Inti.waktu(new Date()), obatId: b.obatId, batchId: b.id, jenis, qty: beda, hpp: b.hpp, kembali: jenis === 'retur' ? bacaAngka(nilai('xKembali')) || 0 : 0, ket: nilai('xKet') };
+      if (await simpan({ sesuai: [x], batch: [{ ...b, sisa: b.sisa + beda }] }, 'Stok disesuaikan.')) { tutup(); gambar(); }
+    },
+    simpanFaktur: async () => {
+      if (F.sibuk) return;
+      const f = U.faktur, h = hitungFaktur(); let ada = false;
+      f.baris = f.baris.filter((b, i) => b.nama || b.qty || b.harga || (i === 0 && f.baris.length === 1));
+      const hit = hitungFaktur().items;
+      f.baris.forEach((b, i) => { const x = hit[i], e = []; if (!x.o) e.push(b.nama ? `"${b.nama}" belum terdaftar. Pilih dari daftar atau tekan Daftarkan obat baru.` : 'Isi nama obat.'); if (!(x.q > 0) || !Number.isInteger(x.qty)) e.push('Jumlah harus bilangan bulat.'); if (!(x.h > 0)) e.push('Isi harga.'); if (Number.isNaN(x.d) || x.d < 0 || x.d >= 100) e.push('Diskon harus 0 sampai 99.'); if (!bacaED(b.ed)) e.push('Tulis ED seperti di kemasan, misalnya 08/2028.'); else if (bacaED(b.ed) < hariIni()) e.push('Obat ini sudah kedaluwarsa. Kembalikan ke PBF.'); if (!b.batch) e.push('Isi nomor batch.'); b.salah = e.join(' '); if (e.length) ada = true; });
+      if (ada) { $('#baris').innerHTML = barisFaktur(); return salah('salahFaktur', 'Ada baris yang perlu dilengkapi.'); }
+      if (!f.pbf) return salah('salahFaktur', 'Isi nama PBF.', 'fPbf');
+      if (!f.no) return salah('salahFaktur', 'Isi nomor faktur.', 'fNo');
+      if (S.masuk.some(m => m.no.toLowerCase() === f.no.toLowerCase() && m.pbf.toLowerCase() === f.pbf.toLowerCase())) return salah('salahFaktur', 'Faktur dengan nomor ini dari PBF yang sama sudah dicatat.', 'fNo');
+      if (!f.tgl || f.tgl > hariIni()) return salah('salahFaktur', 'Tanggal faktur belum benar.', 'fTgl');
+      if (f.bayar === 'tempo' && (!f.tempo || f.tempo < f.tgl)) return salah('salahFaktur', 'Jatuh tempo harus sesudah tanggal faktur.', 'fTempo');
+      const id = idBaru('f'), batch = [], naik = [], x = ix();
+      const items = hit.map((r, i) => {
+        const b = { id: idBaru('b'), obatId: r.o.id, no: f.baris[i].batch.trim(), ed: bacaED(f.baris[i].ed), hpp: Math.round(r.hpp * 100) / 100, awal: r.qty, sisa: r.qty, masukId: id, tgl: f.tgl }, lama = Inti.hppAkhir(x, r.o.id), target = S.setelan.untung;
+        batch.push(b);
+        if ((r.o.harga - b.hpp) / b.hpp * 100 < target &&(!lama || b.hpp > lama * 1.005)) naik.push({ o: r.o, lama, baru: b.hpp, saran: Math.ceil(b.hpp * (1 + target / 100) / 500) * 500 });
+        return { obatId: r.o.id, nama: r.o.nama, batchId: b.id, batch: b.no, ed: b.ed, qty: r.qty, hpp: b.hpp, total: Math.round(r.jumlah) };
+      });
+      const m = { id, no: f.no, pbf: f.pbf, tgl: f.tgl, items, total: h.total, ppn: h.ppn, tempo: f.bayar === 'tempo' ? f.tempo : f.tgl, lunas: f.bayar === 'tempo' ? null : f.tgl };
+      F.sibuk = true;
+      try { if (!await simpan({ masuk: [m], batch }, 'Faktur tersimpan, stok bertambah.')) return; } finally { F.sibuk = false; }
+      U.faktur = null; location.hash = 'masuk';
+      if (naik.length) sesudahPindah = () => dialog('Harga modal naik', `<div class="susun"><p>Untung obat ini sekarang di bawah target ${angka(S.setelan.untung)}%.</p>${tabel(['Obat', ['Modal lama', 1], ['Modal baru', 1], ['Harga jual', 1], '']
+        , naik.map(n => [esc(n.o.nama), n.lama ? rp(n.lama) : '', rp(n.baru), rp(n.o.harga), `<button data-a="pakaiHarga" data-id="${esc(n.o.id)}" data-n="${n.saran}">Ubah ke ${rp(n.saran)}</button>`]))}<div class="kaki"><button class="utama" data-a="tutup">Selesai</button></div></div>`, true);
+    },
+    simpanLunas: async f => { const m = S.masuk.find(z => z.id === f.dataset.id); if (await simpan({ masuk: [{ ...m, lunas: nilai('lTgl') || hariIni() }] }, 'Faktur ditandai lunas.')) { tutup(); gambar(); } },
+    simpanBiaya: async () => { const j = bacaAngka(nilai('gJml')); if (!(j > 0)) return salah('salahDlg', 'Isi jumlah biaya.', 'gJml'); if (!nilai('gTgl') || nilai('gTgl') > hariIni()) return salah('salahDlg', 'Tanggal belum benar.', 'gTgl'); if (await simpan({ biaya: [{ id: idBaru('g'), tgl: nilai('gTgl'), kategori: nilai('gKat'), ket: nilai('gKet'), jumlah: j }] }, 'Biaya tersimpan.')) { U.bulan = nilai('gTgl').slice(0, 7); tutup(); gambar(); } },
+    simpanSetor: async f => { const j = bacaAngka(nilai('tJml')); if (!(j > 0)) return salah('salahDlg', 'Isi jumlah yang disetor.', 'tJml'); if (!nilai('tTgl')) return salah('salahDlg', 'Isi tanggal setor.', 'tTgl'); if (await simpan({ pajak: [{ id: f.dataset.id, setor: nilai('tTgl'), jumlah: j, ntpn: nilai('tNtpn') }] }, 'Setoran tercatat.')) { tutup(); gambar(); } },
+    simpanOmzetAwal: async () => { const n = nilai('oa') ? bacaAngka(nilai('oa')) : 0; if (await simpan({ setelan: { ...S.setelan, omzetAwal: { ...(S.setelan.omzetAwal || {}), [U.tahun]: n || 0 } } }, 'Omzet awal tersimpan.')) { tutup(); gambar(); } },
+    simpanSetelan: async () => { const u = bacaAngka(nilai('sUntung')); if (!nilai('sNama')) return salah('salahSetelan', 'Isi nama apotek.', 'sNama'); if (Number.isNaN(u) || u < 0) return salah('salahSetelan', 'Target untung harus angka.', 'sUntung'); if (await simpan({ setelan: { ...S.setelan, nama: nilai('sNama'), alamat: nilai('sAlamat'), telp: nilai('sTelp'), sia: nilai('sSia'), apoteker: nilai('sApoteker'), sipa: nilai('sSipa'), untung: u, catatanStruk: nilai('sCatatan') } }, 'Data apotek tersimpan.')) gambar(); },
+    cetakSP: () => {
+      const s = S.setelan, l = terpilih().filter(r => !KHUSUS(r.obat.golongan)), pbf = nilai('spPbf'), no = nilai('spNo'); tutup();
+      cetak(`<div class="kop"><h1>${esc(s.nama)}</h1><p>${esc(s.alamat)}${s.telp ? ', ' + esc(s.telp) : ''}${s.sia ? '<br>SIA ' + esc(s.sia) : ''}</p></div><h2 style="text-align:center">Surat pesanan</h2><p>Nomor: ${esc(no)}<br>Kepada: ${esc(pbf)}</p><br>${tabel([['No', 0], 'Nama obat', ['Jumlah', 1]], l.map((r, i) => [i + 1, esc(r.obat.nama), esc(jumlahPesan(r))]))}<div class="ttd"><div>${tglTeks(hariIni())}<br>Apoteker penanggung jawab<br><br><br><br><b>${esc(s.apoteker) || '................................'}</b><br>SIPA ${esc(s.sipa) || '........................'}</div></div>`);
+    },
+    hapusSemua: async () => { if (nilai('hYakin') !== 'HAPUS') return salah('salahDlg', 'Ketik HAPUS dengan huruf besar.', 'hYakin'); tutup(); await kosongkanSemua(); },
+  };
+
+  /* Perubahan isian */
+  const C = {
+    setU: e => { U[e.id] = e.value; if (e.id === 'bulan') U.hariJual = ''; gambar(); const f = document.getElementById(e.id); if (f) f.focus(); },
+    setTahun: e => { U.tahun = +e.value; gambar(); $('#tahun').focus(); },
+    setWp: async e => { if (await simpan({ setelan: { ...S.setelan, wp: e.value } }, 'Tersimpan.')) gambar(); },
+    setQty: e => { const k = U.keranjang.find(z => z.id === e.dataset.id), n = Math.floor(bacaAngka(e.value)), st = Inti.stokLayak(ix(), k.id); if (n >= 1) k.qty = Math.min(n, st); if (n > st) kabar(`Stok hanya ${angka(st)}.`, true); segarNota(); },
+    metode: e => { U.metode = e.value; segarNota(`input[name=metode][value=${e.value}]`); },
+    resep: e => { U.resep[e.dataset.k] = e.value.trim(); if (e.dataset.k === 'dasar') segarNota(`input[name=dasar][value=${e.value}]`); },
+    saranSaja: e => { U.saranSaja = e.checked; gambar(); },
+    ubahPesan: e => { const n = bacaAngka(e.value); if (Number.isInteger(n) && n >= 0) { U.pesanan[e.dataset.id] = n; delete U.abaikan[e.dataset.id]; } const y = scrollY; gambar(); scrollTo(0, y); },
+    pilihPesan: e => { if (e.checked) { delete U.abaikan[e.dataset.id]; const r = Inti.rencana(ix(), e.dataset.id); if (!jmlPesan(r)) { U.pesanan[e.dataset.id] = r.obat.isi || 1; const y = scrollY; gambar(); scrollTo(0, y); return; } } else U.abaikan[e.dataset.id] = true; $('#ringkas').innerHTML = ringkasPesan(); },
+    jenisSesuai: e => { $('#kotakKembali').hidden = e.value !== 'retur'; $('label[for=xQty]').textContent = e.value === 'opname' ? 'Jumlah hasil hitung fisik' : 'Jumlah yang keluar'; },
+    fileImpor: async e => { if (e.files[0]) { $('#teksImpor').value = await e.files[0].text(); T.teksImpor($('#teksImpor')); } },
+    filePulih: async e => {
+      const f = e.files[0]; if (!f) return; let d;
+      try { d = JSON.parse(await f.text()); } catch { d = null; }
+      e.value = '';
+      const ok = d && d.aplikasi === 'apotek' && d.data && d.data.setelan && d.data.setelan.nama && TABEL.every(t => Array.isArray(d.data[t]) && d.data[t].every(x => x && x.id));
+      if (!ok) return dialog('File ini bukan cadangan apotek', '<div class="susun"><p>Pilih file bernama cadangan-apotek dengan akhiran .json. Catatan yang ada sekarang tidak berubah.</p><div class="kaki"><button data-a="tutup">Tutup</button></div></div>');
+      d.data.setelan.id = 'setelan'; d.data.jual.sort((a, b) => a.t < b.t ? -1 : 1);
+      yakin('Pulihkan dari cadangan ini?', `Cadangan ${esc(d.data.setelan.nama)} tanggal ${tglTeks(String(d.dibuat))}: ${angka(d.data.obat.length)} obat dan ${angka(d.data.jual.length)} transaksi. Semua catatan yang ada sekarang akan diganti.`, 'Pulihkan', async () => { if (await simpan({ ganti: d.data }, 'Data sudah dipulihkan.')) { bersihkanU(); gambar(); } }, true);
+    },
+  };
+
+  /* Saat mengetik */
+  const T = {
+    cariKasir: e => { $('#hasilKasir').innerHTML = hasilKasir(e.value); },
+    cariObat: e => { U.cari = e.value; $('#daftarObat').innerHTML = daftarObat(); },
+    diskon: e => { U.diskon = bacaAngka(e.value) || 0; segarTotal(); if ($('#cepat')) $('#cepat').innerHTML = tombolUang(hitungNota().total); },
+    bayar: e => { U.bayar = bacaAngka(e.value) || 0; segarTotal(); },
+    teksImpor: e => {
+      U.impor = e.value; const k = $('#hasilImpor'); if (!e.value.trim()) { k.innerHTML = ''; return; }
+      const h = Inti.bacaImpor(e.value); if (h.salah) { k.innerHTML = `<p class="salah">${esc(h.salah)}</p>`; return; }
+      const baik = h.baris.filter(b => !b.salah.length), buruk = h.baris.filter(b => b.salah.length), belum = baik.filter(b => b.data.golongan === 'belum').length;
+      k.innerHTML = `<h2>${angka(baik.length)} baris siap disimpan${buruk.length ? `, ${angka(buruk.length)} perlu diperbaiki` : ''}</h2>${belum ? `<div class="catatan awas" style="margin:12px 0"><p>${angka(belum)} baris belum punya golongan. Kasir tidak akan menanyakan resep untuk obat itu sampai golongannya diisi.</p></div>` : ''}${buruk.length ? `<div class="catatan bahaya" style="margin:12px 0"><p>${buruk.slice(0, 8).map(b => `Baris ${b.no}${b.data.nama ? ` (${esc(b.data.nama)})` : ''}: ${esc(b.salah.join(', '))}.`).join('<br>')}${buruk.length > 8 ? `<br>dan ${buruk.length - 8} baris lain.` : ''}</p></div>` : ''}${baik.length ? `${tabel(['Obat', ['Harga jual', 1], ['Stok', 1], 'Batch', 'Kedaluwarsa'], baik.slice(0, 10).map(({ data: d }) => [`<div class="obat">${tanda(d.golongan)}<div><b>${esc(d.nama)}</b><small>${GOL[d.golongan]}</small></div></div>`, rp(d.harga), `${angka(d.stok)} ${esc(d.satuan)}`, esc(d.batch), d.ed ? tglTeks(d.ed) : '']))}${baik.length > 10 ? `<p class="redup" style="margin-top:8px">dan ${angka(baik.length - 10)} baris lagi.</p>` : ''}<p style="margin-top:16px"><button class="utama" data-a="simpanImpor">Simpan ${angka(baik.length)} baris</button></p>` : ''}`;
+    },
+  };
+
+  /* ---------- Pendengar ---------- */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) { A[b.dataset.a](b, e); return; }
+    if (e.target.closest('.lompat')) { e.preventDefault(); $('#isi').focus(); }
+    if (e.target.closest('dialog .menu a')) tutup();
+    if (e.target.matches('dialog.laci') && e.clientY < e.target.getBoundingClientRect().top) tutup(); /* ketuk di luar laci */
+  });
+  LEBAR.addEventListener('change', () => { if ($('#dlg').className === 'laci') tutup(); }); /* layar melebar, menu samping sudah tampil */
+  document.addEventListener('submit', e => { const f = e.target.closest('[data-s]'); if (f) { e.preventDefault(); F[f.dataset.s](f); } });
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.classList.contains('uang')) { const d = t.value.replace(/\D/g, '').slice(0, 13); t.value = d ? angka(+d) : ''; }
+    if (t.dataset.f && U.faktur) { const f = U.faktur, k = t.dataset.f; if (t.dataset.n != null) { f.baris[+t.dataset.n][k] = t.value; $('#totalFaktur').textContent = rp(hitungFaktur().total); } else f[k] = t.value; }
+    if (t.dataset.i && T[t.dataset.i]) T[t.dataset.i](t);
+    t.removeAttribute('aria-invalid');
+  });
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.f && U.faktur) { if (t.dataset.f === 'bayar' || t.dataset.f === 'ppn') { gambar(); $('#' + t.id).focus(); } else if (t.dataset.f === 'nama') { const o = cariNama(t.value), s = $(`#b${t.dataset.n}unit`), b = U.faktur.baris[+t.dataset.n]; if (o && o.isi <= 1) b.unit = 'satuan'; s.innerHTML = `<option value="satuan">${esc(o ? o.satuan : 'satuan')}</option>${!o || o.isi > 1 ? `<option value="box">${o ? `box isi ${o.isi}` : 'box'}</option>` : ''}`; s.value = b.unit; $('#totalFaktur').textContent = rp(hitungFaktur().total); } }
+    if (t.dataset.c && C[t.dataset.c]) C[t.dataset.c](t);
+  });
+  document.addEventListener('keydown', e => {
+    if (rute()[0] !== 'kasir' || $('#dlg').open) return;
+    if (e.key === 'F2') { e.preventDefault(); $('#cariKasir').focus(); }
+    if (e.key === 'F9') { e.preventDefault(); document.activeElement.blur(); F.simpanJual(); }
+    if (e.key === 'Enter' && e.target.id === 'cariKasir') { e.preventDefault(); if (e.target.value.trim()) { const l = temukan(e.target.value); if (l.length) masukKeranjang(l[0].id); } }
+  });
+  window.addEventListener('hashchange', () => { tutup(); gambar(); const f = sesudahPindah; sesudahPindah = null; if (f) f(); });
+
+  /* ---------- Mulai ---------- */
+  (async () => {
+    await DB.buka();
+    try { S = DB.memori ? null : await DB.muat(); } catch { S = null; }
+    if (!S) {
+      $('#isi').innerHTML = '<p role="status">Menyiapkan data contoh, sebentar...</p>';
+      await new Promise(r => setTimeout(r, 30));
+      const c = Contoh.buat(new Date()); S = c; if (!DB.memori) await simpan({ ganti: c });
+    }
+    if (!TERBENAM && !DB.memori && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    gambar();
+    /* Di versi web, isian yang belum disimpan dikembalikan saat halaman diperbarui. */
+    const panas = window.claude && window.claude.hot;
+    if (panas && panas.snapshot) panas.snapshot(() => ({ U }));
+    if (panas && panas.ready) panas.ready(d => { if (d && d.U) { Object.assign(U, d.U); gambar(); } });
+  })();
+})();
+</script>
+</body>
+</html>
