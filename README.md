@@ -12,6 +12,10 @@ Simpan filenya di laptop apotek, lalu klik dua kali. Bisa dipakai tanpa internet
 
 [![Halaman Beranda berisi daftar yang perlu dikerjakan hari ini](gambar/beranda.png)](https://aqilwahid.github.io/Apotek-Pak-Edy/)
 
+## [Pantau dari HP](https://aqilwahid.github.io/Apotek-Pak-Edy/pantau.html)
+
+Contoh halaman untuk pemilik yang sedang tidak di apotek: penjualan hari ini, stok, dan keuangan. Isinya data contoh, belum tersambung ke aplikasi di laptop apotek.
+
 ## Yang dicoba duluan
 
 1. **Jualan.** Buka Kasir, ketik `oralit`, pilih obatnya, tekan Uang pas, lalu Simpan transaksi. Stoknya berkurang sendiri.
