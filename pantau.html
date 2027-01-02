@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffdd33">
+<title>Pantau Apotek</title>
+<style>
+/* Warna: kuning rivanol sebagai bidang utama, tinta hitam, kertas putih.
+   Hijau, biru, dan merah hanya dipakai untuk tanda golongan obat dan status, jadi artinya tidak pernah kabur. */
+:root {
+  color-scheme: only light !important; /* tetap terang walau dibuka di dalam aplikasi yang memakai mode gelap */
+  --kuning: #ffdd33; --kuning-muda: #fff6c9; --tinta: #1b1c1e; --kertas: #fff; --alas: #f3f3ee; --garis: #d9d9cf; --redup: #585b54;
+  --bahaya: #b0231b; --bahaya-alas: #fdebe9; --awas: #854600; --awas-alas: #ffefd4; --baik: #1a6534; --baik-alas: #e3f3e6;
+  --judul: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
+  --badan: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 16px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--kertas); color: var(--tinta); font: 16px/1.5 var(--badan); overflow-x: clip; }
+h1, h2, h3, .besar, .merek, table, .grafik, .uang { font-variant-numeric: tabular-nums; }
+h1, h2, h3, .besar, .merek { font-family: var(--judul); font-weight: 600; line-height: 1.12; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(1.7rem, 1.2rem + 1.9vw, 2.5rem); }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0; max-width: 70ch; }
+a { color: inherit; text-underline-offset: 3px; }
+a, button, summary, select, label[for], input[type=checkbox], input[type=radio], label:has(input) { cursor: pointer; }
+:focus-visible { outline: 3px solid #1f5fbf; outline-offset: 2px; border-radius: 3px; }
+.redup { color: var(--redup); }
+.kecil { font-size: .875rem; }
+.sembunyi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lompat { position: absolute; left: -999px; } .lompat:focus { left: 8px; top: 8px; z-index: 20; background: var(--kertas); padding: 10px 14px; }
+
+/* Rangka */
+#rangka { display: grid; grid-template-columns: 212px minmax(0, 1fr); min-height: 100vh; }
+.sisi { background: var(--kuning); }
+.sisi > div { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 22px 12px; }
+.merek { display: block; font-size: 1.3rem; text-decoration: none; padding: 0 10px 18px; overflow-wrap: anywhere; }
+.sisi nav a, .menu a { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 6px; text-decoration: none; font-weight: 600; }
+.sisi nav a:hover, .menu a:hover { background: #f2c900; } .sisi nav a:active, .menu a:active { background: #e3bc00; }
+.sisi nav a[aria-current], .menu a[aria-current] { background: var(--tinta); color: #fff; }
+.sisi nav b, .menu b { font: 600 .82rem/1 var(--badan); background: var(--bahaya); color: #fff; padding: 4px 7px; border-radius: 4px; }
+main { padding: 26px clamp(16px, 3vw, 40px) 60px; max-width: 1280px; width: 100%; outline: none; }
+#bawah { display: none; }
+.pita { background: var(--kuning-muda); padding: 12px clamp(16px, 3vw, 40px); display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: -26px calc(-1 * clamp(16px, 3vw, 40px)) 24px; }
+.pita p { flex: 1 1 300px; }
+.kepala { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: end; justify-content: space-between; margin-bottom: 20px; }
+.kepala > div:first-child { flex: 1 1 340px; } .kepala p { margin-top: 6px; color: var(--redup); }
+section { margin-top: 38px; } section > h2 { margin-bottom: 12px; } section > h2 + p { margin: -6px 0 14px; color: var(--redup); }
+.dua { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 38px; }
+
+/* Tombol dan isian */
+button, .tombol { font: 600 1rem/1.2 var(--badan); min-height: 44px; padding: 10px 16px; border: 1.5px solid var(--tinta); border-radius: 6px; background: var(--kertas); color: var(--tinta); display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+button:hover, .tombol:hover { background: var(--alas); } button:active, .tombol:active { background: var(--garis); }
+.utama { background: var(--tinta); color: #fff; } .utama:hover { background: #3a3c40; } .utama:active { background: #000; }
+.hapus { border-color: var(--bahaya); color: var(--bahaya); } .hapus:hover { background: var(--bahaya-alas); }
+.hapus.utama { background: var(--bahaya); color: #fff; } .hapus.utama:hover { background: #8d1a14; }
+.polos { border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 3px; padding-inline: 8px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.deret { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+input, select, textarea { font: inherit; width: 100%; min-height: 44px; padding: 9px 11px; border: 1.5px solid #85877f; border-radius: 6px; background: var(--kertas); color: var(--tinta); }
+textarea { min-height: 130px; } ::placeholder { color: #6d7069; opacity: 1; }
+input[type=checkbox], input[type=radio] { width: 22px; min-height: 22px; height: 22px; padding: 0; accent-color: var(--tinta); margin: 0; flex: none; }
+input[aria-invalid=true] { border-color: var(--bahaya); }
+.isian { display: grid; gap: 4px; align-content: start; } .isian > label, .label { font-weight: 600; font-size: .95rem; }
+.isian small { color: var(--redup); font-size: .85rem; }
+.kisi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; } .penuh { grid-column: 1 / -1; }
+.saring { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; align-items: end; } .saring .isian { flex: 1 1 170px; max-width: 320px; } .saring .lebar { flex: 3 1 260px; max-width: none; }
+.pilihan { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
+.pilihan label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1.5px solid #85877f; border-radius: 6px; font-weight: 600; }
+.pilihan label:hover { background: var(--alas); } .pilihan label:has(:checked) { border-color: var(--tinta); background: var(--kuning); }
+.salah { color: var(--bahaya); font-weight: 600; } .salah:empty { display: none; }
+.catatan { background: var(--alas); padding: 14px 16px; border-radius: 6px; } .catatan.awas { background: var(--awas-alas); } .catatan.bahaya { background: var(--bahaya-alas); }
+.catatan + .catatan { margin-top: 10px; }
+
+/* Tab */
+.tab { display: flex; gap: 4px; overflow-x: auto; border-bottom: 2px solid var(--tinta); margin-bottom: 22px; }
+.tab a { flex: none; padding: 11px 16px; min-height: 44px; text-decoration: none; font-weight: 600; border-radius: 6px 6px 0 0; } .tab a:hover { background: var(--alas); }
+.tab a[aria-current] { background: var(--tinta); color: #fff; }
+
+/* Tabel */
+.gulir { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; font-size: .9rem; color: var(--redup); padding: 8px 12px 8px 0; border-bottom: 1.5px solid var(--tinta); vertical-align: bottom; }
+td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--garis); vertical-align: top; }
+th:last-child, td:last-child { padding-right: 0; } .ang { text-align: right; white-space: nowrap; }
+tbody tr:hover { background: #fafaf6; }
+.jumlah td { font-weight: 700; border-top: 1.5px solid var(--tinta); border-bottom: 0; }
+td input { max-width: 110px; text-align: right; } td .deret { gap: 6px; justify-content: flex-end; }
+.obat { display: flex; gap: 10px; align-items: flex-start; } .obat svg { flex: none; margin-top: 2px; } .obat a { font-weight: 600; }
+.obat small { display: block; color: var(--redup); font-size: .85rem; }
+.cap { display: inline-block; font-size: .85rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; background: var(--alas); white-space: nowrap; }
+.cap.bahaya { background: var(--bahaya-alas); color: var(--bahaya); } .cap.awas { background: var(--awas-alas); color: var(--awas); } .cap.baik { background: var(--baik-alas); color: var(--baik); }
+.kosong { padding: 30px 0; border-block: 1px solid var(--garis); } .kosong h3 { margin-bottom: 6px; } .kosong .deret { margin-top: 14px; }
+
+/* Beranda */
+.tanya { background: var(--kuning); border-radius: 8px; padding: 18px; margin-bottom: 30px; }
+.tanya form { display: flex; gap: 10px; } .tanya input { font-size: 1.1rem; min-height: 52px; border-color: var(--tinta); } .tanya form button { min-height: 52px; flex: none; }
+.tanya label { display: block; font-weight: 600; margin-bottom: 8px; }
+.tanya .contoh { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 0 6px; } .tanya .polos { font-weight: 400; font-size: .95rem; padding-inline: 6px; } .tanya .polos:hover { background: #f2c900; }
+.jawab { background: var(--kertas); border-radius: 6px; padding: 16px; margin-top: 12px; } .jawab > p { font-size: 1.1rem; font-weight: 600; }
+.jawab dl { margin: 10px 0 0; } .jawab dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 7px 0; border-top: 1px solid var(--garis); } .jawab dd { margin: 0; }
+.muka { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 38px; }
+.tugas { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid var(--tinta); }
+.tugas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--garis); }
+.tugas strong { font-size: 1.08rem; display: block; } .tugas .bahaya strong { color: var(--bahaya); }
+.hari { background: var(--alas); border-radius: 8px; padding: 20px; align-self: start; } .hari .besar { font-size: clamp(2rem, 1.4rem + 2vw, 2.9rem); margin: 4px 0 2px; }
+.hari dl { margin: 16px 0; } .baris2 { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-top: 1px solid var(--garis); } .baris2 dd { margin: 0; font-weight: 600; text-align: right; } .hari .utama { width: 100%; }
+
+/* Grafik: hitam = sudah terjadi, kuning = prediksi */
+.grafik { display: flex; align-items: stretch; height: 250px; }
+.kol { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+.kol i { width: 76%; max-width: 46px; background: var(--tinta); border-radius: 4px 4px 0 0; min-height: 1px; }
+.kol.duga i { background: var(--kuning); border: 2px solid var(--tinta); border-bottom: 0; } .kol.gawat i { background: var(--bahaya); } .kol.jalan i { background: #6b6e68; }
+.kol .n { font-size: .82rem; margin-bottom: 4px; white-space: nowrap; } .kol .x { width: 100%; border-top: 1.5px solid var(--tinta); text-align: center; font-size: .84rem; padding-top: 5px; min-height: 28px; white-space: nowrap; }
+.kol.duga .n, .kol.duga .x { font-weight: 700; }
+.kol[data-tip]:hover::after, .kol[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); background: var(--tinta); color: #fff; padding: 7px 10px; border-radius: 4px; font-size: .85rem; white-space: pre; z-index: 3; pointer-events: none; }
+.kol:first-child::after { left: 0 !important; transform: none !important; } .kol:last-child::after { left: auto !important; right: 0; transform: none !important; }
+.kunci { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .88rem; color: var(--redup); margin-top: 8px; } .kunci span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--tinta); border-radius: 2px; }
+.kunci .duga::before { background: var(--kuning); border: 2px solid var(--tinta); } .kunci .jalan::before { background: #6b6e68; } .kunci .gawat::before { background: var(--bahaya); }
+.peringkat { list-style: none; margin: 0; padding: 0; } .peringkat li { padding: 9px 0; border-bottom: 1px solid var(--garis); } .peringkat li > div:first-child { display: flex; justify-content: space-between; gap: 14px; }
+.peringkat .bar { height: 8px; margin-top: 6px; background: var(--alas); border-radius: 2px; } .peringkat .bar i { display: block; height: 100%; background: var(--tinta); border-radius: 2px; min-width: 2px; }
+
+/* Kasir */
+.kasir { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.cari { font-size: 1.15rem; min-height: 54px; border-color: var(--tinta); }
+.hasil { list-style: none; margin: 12px 0 0; padding: 0; } .hasil button { width: 100%; justify-content: space-between; text-align: left; border: 0; border-bottom: 1px solid var(--garis); border-radius: 0; padding: 10px 4px; font-weight: 400; } .hasil button:hover:not(:disabled) { background: var(--kuning-muda); }
+.hasil .obat b { font-weight: 600; } .hasil .kanan { text-align: right; flex: none; } .hasil .kanan b { display: block; }
+.nota { background: var(--alas); border-radius: 8px; padding: 18px; position: sticky; top: 16px; }
+.nota ul { list-style: none; margin: 12px 0; padding: 0; } .nota li { padding: 9px 0; border-top: 1px solid var(--garis); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.nota li > .ang { text-align: right; } .jml { display: flex; align-items: center; gap: 4px; justify-content: flex-end; } .jml button { width: 44px; padding: 0; font-size: 1.2rem; } .jml input { width: 56px; text-align: center; padding-inline: 4px; } .jml .polos { width: auto; font-size: 1rem; padding-inline: 8px 0; }
+.bayar { display: grid; gap: 14px; } .total { background: var(--kuning); margin: 4px -18px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; } .total .besar { font-size: 2.2rem; }
+.kembali { display: flex; justify-content: space-between; font-weight: 700; font-size: 1.1rem; }
+.simpan { display: grid; gap: 8px; background: var(--alas); }
+.nota .utama { width: 100%; min-height: 54px; font-size: 1.1rem; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding-inline: 18px; } .nota .utama .uang { font-size: 1.35rem; }
+@media (min-width: 901px) { .nota { max-height: calc(100vh - 42px); overflow-y: auto; scroll-padding-bottom: 110px; } .pita ~ .kasir .nota { max-height: calc(100vh - 140px); }
+  /* Blok bayar dilebur supaya tombol simpan menempel di dasar nota, bukan terkurung di bloknya sendiri. */
+  .bayar { display: contents; } .bayar > * { margin-bottom: 14px; } .simpan { position: sticky; bottom: -8px; z-index: 1; box-shadow: 0 0 0 10px var(--alas); } }
+
+/* Pajak */
+.ukur { height: 26px; background: var(--alas); border-radius: 4px; overflow: hidden; display: flex; margin: 14px 0 8px; } .ukur i { background: var(--tinta); } .ukur i + i { background: var(--kuning); border-block: 2px solid var(--tinta); border-right: 2px solid var(--tinta); }
+
+/* Dialog dan kabar */
+dialog { border: 0; border-radius: 10px; padding: 24px; width: min(94vw, 560px); max-height: 90vh; overflow-y: auto; background: var(--kertas); color: var(--tinta); box-shadow: 0 12px 44px #0005; } dialog.lebar { width: min(96vw, 860px); } dialog::backdrop { background: #1b1c1e99; }
+dialog h2 { margin-bottom: 14px; } dialog form, dialog .susun { display: grid; gap: 16px; } dialog .kaki { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+/* Laci menu di HP dan tablet: kuning seperti menu samping, keluar dari bilah bawah tempat tombolnya ditekan.
+   Dikelompokkan dengan jarak, bukan garis. Teksnya segaris dengan tepi kiri halaman (6 + 10 = 16px). */
+dialog.laci { inset: auto 0 0; margin: 0; width: 100%; max-width: 100%; max-height: 88vh; max-height: 88dvh; border-radius: 10px 10px 0 0; padding: 12px 6px calc(18px + env(safe-area-inset-bottom)); background: var(--kuning); box-shadow: none; }
+dialog.laci[open] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 10px; }
+.laci h2 { margin: 0; padding-left: 10px; } .laci > button { margin-right: 10px; }
+.menu { grid-column: 1 / -1; display: grid; gap: 16px; } .menu div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; align-content: start; }
+.menu h3 { grid-column: 1 / -1; font: 400 .9rem/1.4 var(--badan); padding-left: 10px; } .menu a { min-height: 48px; font-size: 1.05rem; }
+@media (min-width: 600px) { .menu { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } .menu div { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: no-preference) { dialog.laci[open] { animation: naik .18s ease-out; } @keyframes naik { from { transform: translateY(48px); opacity: 0; } } }
+#kabar { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 30; width: max-content; max-width: 92vw; } #kabar:not(:empty) { background: var(--tinta); color: #fff; padding: 13px 18px; border-radius: 6px; font-weight: 600; } #kabar.bahaya { background: var(--bahaya); }
+.struk { font: 13px/1.45 Consolas, "Courier New", monospace; width: 100%; max-width: 280px; margin-inline: auto; background: #fff; color: #000; } .struk h4 { margin: 0; text-align: center; font-size: 15px; } .struk p { text-align: center; } .struk hr { border: 0; border-top: 1px dashed #000; margin: 7px 0; } .struk div { display: flex; justify-content: space-between; gap: 10px; }
+.faktur { display: grid; gap: 14px; } .brs { display: grid; grid-template-columns: 2.4fr .8fr 1fr 1.1fr .7fr 1fr 1fr auto; gap: 8px; align-items: end; padding-bottom: 14px; border-bottom: 1px solid var(--garis); } .brs .salah { grid-column: 1 / -1; }
+#cetak { display: none; }
+
+@media (max-width: 1080px) { .brs { grid-template-columns: repeat(4, minmax(0, 1fr)); } .brs > :first-child { grid-column: span 2; } }
+@media (max-width: 900px) {
+  #rangka { display: block; } .sisi { display: none; } main { padding: 18px 16px 100px; } .pita { margin: -18px -16px 20px; padding-inline: 16px; }
+  #bawah { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0; background: var(--kuning); z-index: 10; padding-bottom: env(safe-area-inset-bottom); }
+  #bawah a, #bawah button { min-height: 58px; padding: 4px; border: 0; border-radius: 0; background: none; font: 600 .9rem/1.2 var(--badan); display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; } #bawah [aria-current] { background: var(--tinta); color: #fff; }
+  .muka, .dua, .kasir { grid-template-columns: minmax(0, 1fr); gap: 28px; } .muka .hari { order: -1; } .nota { position: static; } #kabar { bottom: 76px; }
+}
+/* HP dan tablet: tombol simpan dan pesan salahnya menempel di atas bilah menu begitu ada obat di nota.
+   Tidak di layar yang sangat pendek (HP dimiringkan), karena akan memakan sepertiga layar. */
+@media (max-width: 900px) and (min-height: 481px) {
+  .simpan { position: fixed; inset: auto 0 calc(58px + env(safe-area-inset-bottom)); z-index: 9; padding: 10px 16px; border-top: 1.5px solid var(--tinta); }
+  main:has(.simpan) { padding-bottom: 170px; } html:has(.simpan) { scroll-padding-bottom: 180px; } body:has(.simpan) #kabar { bottom: 150px; }
+}
+@media (max-width: 640px) {
+  .grafik { height: 210px; } .kol:nth-last-child(n+8) { display: none; }
+  .tumpuk thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tumpuk, .tumpuk tbody { display: block; }
+  .tumpuk tr { display: grid; padding: 12px 0; border-bottom: 1px solid var(--garis); gap: 4px; } .tumpuk td { display: flex; justify-content: space-between; gap: 14px; border: 0; padding: 2px 0; text-align: right; white-space: normal; }
+  .tumpuk td::before { content: attr(data-l); color: var(--redup); text-align: left; flex: none; max-width: 48%; } .tumpuk td:first-child { text-align: left; } .tumpuk td:first-child::before, .tumpuk td[data-l=""]::before { content: none; } .tumpuk td:empty { display: none; } .tumpuk .jumlah { border-top: 1.5px solid var(--tinta); }
+  .nota li > .kecil, .nota li > .jml { grid-column: 1 / -1; }
+  .tugas li { grid-template-columns: minmax(0, 1fr); } .tugas .tombol { justify-self: start; } .tanya form { flex-wrap: wrap; } .tanya form button { width: 100%; } .brs { grid-template-columns: repeat(2, minmax(0, 1fr)); } dialog:not(.laci) { padding: 18px; }
+}
+@media print {
+  body.nyetak > :not(#cetak) { display: none !important; } body.nyetak #cetak { display: block; font-size: 12px; } body.nyetak { background: #fff; } #cetak h1 { font-size: 18px; } #cetak table { font-size: 12px; } #cetak td, #cetak th { padding: 5px 6px 5px 0; color: #000; } #cetak .ttd { margin-top: 36px; display: flex; justify-content: flex-end; text-align: center; } #cetak .kop { text-align: center; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; } #cetak .kop p { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+/* ---------- Halaman pantau pemilik. Warna dan bentuk dasarnya dari gaya.css. ----------
+   Bidang kuning di atas selalu berisi satu jawaban untuk halaman itu, rinciannya di bawah pada kertas putih. */
+:root { --judul: Bahnschrift, "DIN Alternate", "Roboto Condensed", sans-serif-condensed, "Segoe UI", system-ui, sans-serif; --tepi: 16px; }
+.dalam { max-width: 1080px; margin-inline: auto; padding-inline: max(var(--tepi), env(safe-area-inset-left)) max(var(--tepi), env(safe-area-inset-right)); }
+.kop { background: var(--kuning); padding-top: calc(10px + env(safe-area-inset-top)); }
+.kop .dalam { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px; }
+.kop .merek { padding: 0; } #segar { grid-column: 1 / -1; font-size: .95rem; padding-bottom: 4px; }
+#perbarui { background: none; } #perbarui:hover:not(:disabled) { background: #f2c900; } #perbarui:active:not(:disabled) { background: #e3bc00; }
+#atas { display: none; }
+
+main { padding: 0; max-width: none; } main:focus-visible { outline: none; }
+.papan { background: var(--kuning); padding-block: 15px 20px; margin-top: -1px; }
+.papan h1 { font: 600 1.05rem/1.3 var(--badan); } .papan .besar { font-size: clamp(2.3rem, 1.5rem + 4vw, 3.6rem); margin: 2px 0 8px; overflow-wrap: anywhere; text-wrap: wrap; } .papan .besar span { display: inline-block; }
+.pita { margin: 0; padding: 10px 0; display: block; } .pita .deret { margin-top: 8px; gap: 8px; } .pita button { font-size: .95rem; background: none; } .pita button:hover:not(:disabled) { background: var(--kuning); }
+.telat { background: var(--awas-alas); padding-block: 14px; } .telat strong { color: var(--awas); }
+.lembar { display: grid; gap: 0 48px; padding-bottom: 20px; } .lembar section { margin-top: 30px; }
+
+/* Grafik sekaligus pemilih tanggal: kolom kuning adalah yang sedang dilihat. */
+.grafik { height: 190px; } a.kol { text-decoration: none; max-width: 20%;padding-top: 8px; border-radius: 6px 6px 0 0; } a.kol:hover { background: var(--alas); } a.kol[aria-current] { background: var(--kuning); } a.kol .x { line-height: 1.3; padding-bottom: 6px; } a.kol[aria-current] .x, a.kol[aria-current] .n { font-weight: 700; }
+.geser { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; } .geser > :only-child.maju { margin-left: auto; }
+.rinci { margin: 0; } .rinci .baris2:first-child { border-top: 0; } .rinci .tebal { font-weight: 700; border-top: 1.5px solid var(--tinta); } .rinci dd.salah { font-weight: 700; }
+
+.cek { border-top: 1.5px solid var(--tinta); } .cek details { border-bottom: 1px solid var(--garis); }
+.cek summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 12px 0; min-height: 48px; list-style: none; } .cek summary::-webkit-details-marker { display: none; }
+.cek summary::after { content: "Lihat"; text-decoration: underline; text-underline-offset: 3px; grid-column: 2; grid-row: 1; } .cek details[open] summary::after { content: "Tutup"; }
+.cek summary:hover { background: var(--alas); } .cek strong { font-size: 1.05rem; } .cek .bahaya strong { color: var(--bahaya); } .cek summary .redup { grid-column: 1 / -1; }
+.cek details > ul { padding: 0 0 12px; }
+
+.daftar { list-style: none; margin: 0; padding: 0; } .daftar li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--garis); } .daftar li:first-child { border-top: 0; }
+.daftar b { font-weight: 600; overflow-wrap: anywhere; } .daftar .kanan { text-align: right; font-variant-numeric: tabular-nums; } .daftar small { grid-column: 1 / -1; font-size: .875rem; color: var(--redup); } .daftar small.salah { color: var(--bahaya); } .daftar small.awas { color: var(--awas); font-weight: 600; }
+.nota-daftar li { grid-template-columns: 3.1rem minmax(0, 1fr) auto; } .nota-daftar time { font-variant-numeric: tabular-nums; } .nota-daftar li > small { grid-column: 2 / -1; }
+/* Tiga pilihan sekaligus penghitung. Yang dipilih ditandai bidang kuning, garis tebal, dan huruf tebal. */
+#saring { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } #saring label { display: grid; gap: 0; align-content: center; min-height: 60px; padding: 6px 10px; font-weight: 400; font-size: .92rem; line-height: 1.3; } #saring label b { font: 600 1.35rem/1.1 var(--judul); }
+#saring label:has(:checked) { font-weight: 700; box-shadow: inset 0 0 0 1px var(--tinta); } #saring label:has(:focus-visible) { outline: 3px solid #1f5fbf; outline-offset: 2px; } #saring input { position: absolute; opacity: 0; width: 1px; min-height: 1px; height: 1px; }
+.cariStok { margin: 30px 0 14px; } .cariStok input { min-height: 52px; font-size: 1.1rem; border-color: var(--tinta); }
+
+footer { background: var(--alas); padding: 20px 0 calc(86px + env(safe-area-inset-bottom)); } footer p { color: var(--redup); font-size: .95rem; }
+#bawah { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 359px) { :root { --tepi: 10px; } } /* supaya tiap batang grafik tetap selebar jari di HP paling kecil */
+
+@media (max-width: 899px) { #bawah { display: grid; } }
+@media (min-width: 700px) { :root { --tepi: 28px; } .lembar.dua-sisi { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .grafik { height: 240px; } }
+@media (min-width: 900px) {
+  .kop .dalam { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 28px; } #atas { display: flex; gap: 4px; }
+  #atas a { min-height: 44px; display: flex; align-items: center; padding: 6px 16px; border-radius: 6px; font-weight: 600; text-decoration: none; } #atas a:hover { background: #f2c900; } #atas a[aria-current] { background: var(--tinta); color: #fff; }
+  #bawah { display: none; } footer { padding-bottom: 28px; } .papan { padding-block: 26px 28px; } #kabar { bottom: 24px; }
+}
+</style>
+</head>
+<body>
+<header class="kop"><div class="dalam">
+  <p class="merek" id="merek">Pantau Apotek</p>
+  <nav id="atas" aria-label="Menu utama"></nav>
+  <button id="perbarui" data-a="perbarui" disabled>Perbarui</button>
+  <p id="segar">Menyiapkan data</p>
+</div></header>
+<main id="isi" tabindex="-1"><div class="papan"><div class="dalam"><h1>Penjualan hari ini</h1><p role="status">Sedang menyiapkan data contoh. Di HP bisa beberapa detik.</p></div></div></main>
+<footer><div class="dalam"><p>Halaman ini hanya untuk melihat. Penjualan dan stok tetap dicatat dari laptop kasir. Nama pasien, dokter, dan nomor resep tidak ikut ditampilkan.</p></div></footer>
+<nav id="bawah" aria-label="Menu cepat"></nav>
+<div id="kabar" role="status" aria-live="polite"></div>
+<script>
+/* Inti perhitungan apotek. Tidak menyentuh layar atau penyimpanan, jadi bisa diuji dengan Node. */
+const Inti = (() => {
+  'use strict';
+
+  const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  /* ---------- Tanggal: selalu teks lokal YYYY-MM-DD atau YYYY-MM ---------- */
+  const dua = n => String(n).padStart(2, '0');
+  const tgl = d => `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}`;
+  const waktu = d => `${tgl(d)}T${dua(d.getHours())}:${dua(d.getMinutes())}`;
+  const keDate = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d || 1, 12); };
+  const tambahHari = (s, n) => { const d = keDate(s); d.setDate(d.getDate() + n); return tgl(d); };
+  const selisihHari = (a, b) => Math.round((keDate(b) - keDate(a)) / 864e5);
+  const hariDalamBulan = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+  const akhirBulan = ym => `${ym}-${dua(hariDalamBulan(ym))}`;
+  const geserBulan = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${dua(d.getMonth() + 1)}`; };
+  const jarakBulan = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + m2 - m1; };
+  const namaBulan = ym => { const [y, m] = ym.split('-').map(Number); return `${BULAN[m - 1]} ${y}`; };
+  const bulanPendek = ym => BULAN_PENDEK[+ym.slice(5, 7) - 1];
+  const tglTeks = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return `${d} ${BULAN_PENDEK[m - 1]} ${y}`; };
+  const edTeks = s => `${s.slice(5, 7)}/${s.slice(0, 4)}`;
+
+  /* ---------- Membaca angka dan tanggal yang diketik orang ---------- */
+  function bacaAngka(v) {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+    let s = String(v ?? '').replace(/rp\.?/i, '').replace(/\s/g, '');
+    if (!s) return NaN;
+    if (/^-?\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, '');
+    else if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+  }
+
+  const KUNCI_BULAN = { jan: 1, feb: 2, peb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, ags: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, nop: 11, des: 12, dec: 12 };
+  /* Kemasan sering hanya mencantumkan bulan dan tahun; obatnya berlaku sampai akhir bulan itu. */
+  function bacaED(v) {
+    const s = String(v ?? '').trim().toLowerCase();
+    const buat = (y, m, d) => {
+      if (y < 100) y += 2000;
+      if (!(m >= 1 && m <= 12) || y < 2000 || y > 2099) return null;
+      const ym = `${y}-${dua(m)}`;
+      if (d == null) return akhirBulan(ym);
+      return d >= 1 && d <= hariDalamBulan(ym) ? `${ym}-${dua(d)}` : null;
+    };
+    let k;
+    if ((k = s.match(/^(\d{4})[-/. ](\d{1,2})[-/. ](\d{1,2})$/))) return buat(+k[1], +k[2], +k[3]);
+    if ((k = s.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})$/))) return buat(+k[3], +k[2], +k[1]);
+    if ((k = s.match(/^(\d{4})[-/. ](\d{1,2})$/))) return buat(+k[1], +k[2]);
+    if ((k = s.match(/^(\d{1,2})[-/. ]?(\d{4}|\d{2})$/))) return buat(+k[2], +k[1]);
+    if ((k = s.match(/^(?:(\d{1,2})[-/. ]?)?([a-z]{3,9})[-/. ]?(\d{4}|\d{2})$/)) && KUNCI_BULAN[k[2].slice(0, 3)])
+      return buat(+k[3], KUNCI_BULAN[k[2].slice(0, 3)], k[1] ? +k[1] : undefined);
+    return null;
+  }
+
+  /* ---------- Rupiah ---------- */
+  const angka = (n, d = 0) => Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: d });
+  const rp = n => { const b = Math.round(n || 0); return (b < 0 ? '-Rp' : 'Rp') + angka(Math.abs(b)); };
+  const rpPendek = n => {
+    const a = Math.abs(n), t = n < 0 ? '-' : '';
+    if (a >= 1e9) return `${t}${angka(a / 1e9, 2)} M`;
+    if (a >= 1e6) return `${t}${angka(a / 1e6, a >= 1e7 ? 0 : 1)} jt`;
+    if (a >= 1e3) return `${t}${angka(a / 1e3)} rb`;
+    return t + angka(a);
+  };
+
+  /* ---------- Indeks: sekali jalan membaca semua catatan ---------- */
+  function bangunIndeks(s, hariIni) {
+    const obat = new Map(s.obat.map(o => [o.id, o]));
+    const batch = new Map(), mutasi = new Map(), jualObat = new Map(), masukPertama = new Map();
+    const jualBulan = new Map(), jualHari = new Map();
+    let mulai = null;
+    const wadah = (m, k, b) => { let v = m.get(k); if (!v) m.set(k, v = b()); return v; };
+    const catat = (id, t, jenis, q) => { const r = wadah(wadah(mutasi, id, () => new Map()), t.slice(0, 7), () => ({ masuk: 0, jual: 0, sesuai: 0 })); r[jenis] += q; };
+
+    for (const b of s.batch) {
+      wadah(batch, b.obatId, () => []).push(b);
+      catat(b.obatId, b.tgl, 'masuk', b.awal);
+      if (!masukPertama.has(b.obatId) || b.tgl < masukPertama.get(b.obatId)) masukPertama.set(b.obatId, b.tgl);
+    }
+    for (const l of batch.values()) l.sort((a, b) => a.ed < b.ed ? -1 : a.ed > b.ed ? 1 : a.tgl < b.tgl ? -1 : 1);
+
+    for (const j of s.jual) {
+      if (j.batal) continue;
+      const hari = j.t.slice(0, 10), ym = j.t.slice(0, 7);
+      if (!mulai || hari < mulai) mulai = hari;
+      const kotor = j.items.reduce((n, i) => n + i.qty * i.harga, 0);
+      const potong = kotor ? j.diskon / kotor : 0;
+      let hpp = 0;
+      for (const i of j.items) {
+        const ihpp = i.alok.reduce((n, a) => n + a.qty * a.hpp, 0);
+        hpp += ihpp;
+        catat(i.obatId, j.t, 'jual', i.qty);
+        const r = wadah(wadah(jualObat, i.obatId, () => new Map()), hari, () => ({ qty: 0, omzet: 0, laba: 0 }));
+        const bersih = i.qty * i.harga * (1 - potong);
+        r.qty += i.qty; r.omzet += bersih; r.laba += bersih - ihpp;
+      }
+      for (const [m, k] of [[jualBulan, ym], [jualHari, hari]]) {
+        const r = wadah(m, k, () => ({ kotor: 0, diskon: 0, omzet: 0, hpp: 0, n: 0 }));
+        r.kotor += kotor; r.diskon += j.diskon; r.omzet += j.total; r.hpp += hpp; r.n++;
+      }
+    }
+    for (const x of s.sesuai) catat(x.obatId, x.t, 'sesuai', x.qty);
+    return { s, hariIni, obat, batch, mutasi, jualObat, masukPertama, jualBulan, jualHari, mulai, simpanan: new Map() };
+  }
+
+  /* ---------- Stok ---------- */
+  const batchObat = (ix, id) => ix.batch.get(id) || [];
+  const stokLayak = (ix, id) => batchObat(ix, id).reduce((n, b) => n + (b.ed >= ix.hariIni ? b.sisa : 0), 0);
+  const stokMati = (ix, id) => batchObat(ix, id).reduce((n, b) => n + (b.ed < ix.hariIni ? b.sisa : 0), 0);
+  const hppAkhir = (ix, id) => { const l = batchObat(ix, id); return l.length ? l.reduce((a, b) => (b.tgl >= a.tgl ? b : a)).hpp : 0; };
+
+  /* FEFO: batch yang paling dekat kedaluwarsa keluar lebih dulu, yang sudah lewat tidak pernah diambil. */
+  function ambilFEFO(batches, qty, hariIni) {
+    const layak = batches.filter(b => b.sisa > 0 && b.ed >= hariIni).sort((a, b) => a.ed < b.ed ? -1 : a.ed > b.ed ? 1 : a.tgl < b.tgl ? -1 : 1);
+    const alok = [];
+    let sisa = qty;
+    for (const b of layak) {
+      if (sisa <= 0) break;
+      const q = Math.min(b.sisa, sisa);
+      alok.push({ batchId: b.id, qty: q, hpp: b.hpp });
+      sisa -= q;
+    }
+    return { alok, kurang: Math.max(0, sisa) };
+  }
+
+  /* Kartu stok disusun ulang dari catatan aslinya, sehingga saldo akhirnya bisa dicocokkan dengan isi batch. */
+  function kartuStok(ix, id) {
+    const s = ix.s, ev = [];
+    const faktur = new Map(s.masuk.map(m => [m.id, m]));
+    for (const b of batchObat(ix, id)) {
+      const f = b.masukId && faktur.get(b.masukId);
+      ev.push({ t: b.tgl + 'T00:00', ket: f ? `Masuk dari ${f.pbf}, faktur ${f.no}` : 'Stok awal', batch: b.no, qty: b.awal });
+    }
+    const no = new Map(batchObat(ix, id).map(b => [b.id, b.no]));
+    for (const j of s.jual) for (const i of j.items) if (i.obatId === id) for (const a of i.alok) {
+      ev.push({ t: j.t, ket: `Terjual, ${j.no}`, batch: no.get(a.batchId), qty: -a.qty });
+      if (j.batal) ev.push({ t: j.batalT, ket: `Penjualan ${j.no} dibatalkan`, batch: no.get(a.batchId), qty: a.qty });
+    }
+    for (const x of s.sesuai) if (x.obatId === id) ev.push({ t: x.t, ket: `${JENIS_SESUAI[x.jenis] || x.jenis}${x.ket ? ', ' + x.ket : ''}`, batch: no.get(x.batchId), qty: x.qty });
+    ev.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
+    let saldo = 0;
+    for (const e of ev) e.saldo = saldo += e.qty;
+    return ev;
+  }
+  const JENIS_SESUAI = { musnah: 'Dimusnahkan', retur: 'Diretur ke PBF', rusak: 'Rusak', hilang: 'Hilang', opname: 'Koreksi hitung fisik' };
+
+  function rekapBulan(ix, ym) {
+    return ix.s.obat.map(o => {
+      const m = ix.mutasi.get(o.id) || new Map();
+      let awal = 0;
+      for (const [k, r] of m) if (k < ym) awal += r.masuk - r.jual + r.sesuai;
+      const r = m.get(ym) || { masuk: 0, jual: 0, sesuai: 0 };
+      return { obat: o, awal, masuk: r.masuk, jual: r.jual, sesuai: r.sesuai, akhir: awal + r.masuk - r.jual + r.sesuai };
+    });
+  }
+
+  /* ---------- Prediksi ---------- */
+  const rata = a => a.length ? a.reduce((n, x) => n + x, 0) / a.length : 0;
+  const jepit = (x, a, b) => Math.min(b, Math.max(a, x));
+
+  /* Empat cara menebak laju jual per hari. y = laju bulanan berurutan, h = berapa bulan ke depan. */
+  const METODE = {
+    rata: { nama: 'rata-rata 3 bulan', min: 1, f: y => rata(y.slice(-3)) },
+    bobot: { nama: 'rata-rata yang lebih berat ke bulan terbaru', min: 3, f: y => { const [a, b, c] = y.slice(-3); return a * .2 + b * .3 + c * .5; } },
+    tren: {
+      nama: 'tren naik turun', min: 5, f: (y, h) => {
+        let l = y[0], t = y[1] - y[0];
+        const phi = .85;
+        for (let i = 1; i < y.length; i++) { const l0 = l; l = .4 * y[i] + .6 * (l + phi * t); t = .2 * (l - l0) + .8 * phi * t; }
+        let g = 0;
+        for (let k = 1; k <= h; k++) g += phi ** k;
+        return Math.max(0, l + g * t);
+      }
+    },
+    musim: {
+      nama: 'pola musim tahun lalu', min: 13, f: (y, h) => {
+        const n = y.length, k = Math.min(3, n - 12);
+        const lalu = rata(y.slice(n - 12 - k, n - 12)), kini = rata(y.slice(-k));
+        return y[n - 1 + h - 12] * (lalu > 0 ? jepit(kini / lalu, .5, 2) : 1);
+      }
+    },
+  };
+
+  function deretJual(ix, id) {
+    const kini = ix.hariIni.slice(0, 7), tanggal = +ix.hariIni.slice(8, 10);
+    const masuk = ix.masukPertama.get(id);
+    if (!ix.mulai) return [];
+    const awal = masuk && masuk > ix.mulai ? masuk : ix.mulai;
+    if (awal > ix.hariIni) return [];
+    const m = ix.mutasi.get(id), out = [];
+    for (let ym = awal.slice(0, 7); ym <= kini; ym = geserBulan(ym, 1)) {
+      const qty = m?.get(ym)?.jual || 0;
+      const dari = ym === awal.slice(0, 7) ? +awal.slice(8, 10) : 1;
+      const sampai = ym === kini ? tanggal : hariDalamBulan(ym);
+      out.push({ ym, qty, hari: sampai - dari + 1, berjalan: ym === kini && tanggal < hariDalamBulan(ym) });
+    }
+    return out;
+  }
+
+  function ramal(laju, h) {
+    const n = laju.length;
+    if (!n) return null;
+    /* Uji mundur: pura-pura berada di bulan lalu, tebak, lalu bandingkan dengan yang benar-benar terjadi. */
+    const nilai = {};
+    for (const k in METODE) nilai[k] = [];
+    for (let asal = Math.max(1, n - 6 - h + 1); asal + h <= n; asal++) {
+      const y = laju.slice(0, asal), nyata = laju[asal + h - 1];
+      for (const k in METODE) if (asal >= METODE[k].min) nilai[k].push({ asal, salah: Math.abs(METODE[k].f(y, h) - nyata), nyata });
+    }
+    let pilih = 'rata', skor = 1;
+    const dasar = new Map(nilai.rata.map(x => [x.asal, x.salah]));
+    for (const k in METODE) {
+      if (k === 'rata' || nilai[k].length < 2 || n < METODE[k].min) continue;
+      const a = rata(nilai[k].map(x => x.salah)), b = rata(nilai[k].map(x => dasar.get(x.asal)));
+      if (b > 0 && a / b < skor) { skor = a / b; pilih = k; }
+    }
+    const uji = nilai[pilih];
+    const mae = uji.length ? rata(uji.map(x => x.salah)) : null;
+    const nyata = rata(uji.map(x => x.nyata));
+    return { laju: METODE[pilih].f(laju, h), metode: pilih, mae, meleset: mae == null || !nyata ? null : mae / nyata, uji: uji.length };
+  }
+
+  const HARI_MINIMAL = 14;
+  function prediksi(ix, id) {
+    if (ix.simpanan.has(id)) return ix.simpanan.get(id);
+    const kini = ix.hariIni.slice(0, 7), depan = geserBulan(kini, 1), hd = hariDalamBulan(depan);
+    const deret = deretJual(ix, id);
+    let pakai = deret.filter(d => d.ym === kini ? d.hari >= 10 : d.hari >= 7);
+    if (!pakai.length) pakai = deret;
+    const laju = pakai.map(d => d.qty / d.hari);
+    const terjual = deret.reduce((n, d) => n + d.qty, 0), hariCatat = deret.reduce((n, d) => n + d.hari, 0);
+    let hasil;
+    /* Satu strip yang laku di hari pertama bukan berarti 30 strip sebulan. Tunggu dua minggu catatan. */
+    if (!terjual || hariCatat < HARI_MINIMAL) hasil = { bulan: depan, hariCatat, terjual, deret, qty: 0, bawah: 0, atas: 0, lajuKini: 0, lajuDepan: 0, metode: null, meleset: null, yakin: 'belum', cadangan: 0, riwayat: pakai.length };
+    else {
+      const h = jarakBulan(pakai[pakai.length - 1].ym, depan);
+      const r = ramal(laju, h);
+      const qty = r.laju * hd;
+      /* Tanpa uji mundur kita belum tahu seberapa meleset, jadi anggap bisa meleset 40%. */
+      const mae = r.mae == null ? r.laju * .4 : r.mae;
+      const lebar = 1.6 * mae * hd;
+      hasil = {
+        bulan: depan, deret, qty: Math.round(qty), bawah: Math.max(0, Math.floor(qty - lebar)), atas: Math.ceil(qty + lebar),
+        lajuKini: rata(laju.slice(-3)), lajuDepan: r.laju, metode: METODE[r.metode].nama, meleset: r.meleset,
+        yakin: r.uji < 3 || r.meleset == null ? 'rendah' : r.meleset < .15 ? 'tinggi' : r.meleset < .35 ? 'sedang' : 'rendah',
+        cadangan: Math.ceil(lebar), riwayat: pakai.length,
+      };
+    }
+    ix.simpanan.set(id, hasil);
+    return hasil;
+  }
+
+  /* Kebutuhan kumulatif dari besok sampai suatu tanggal, memakai laju bulan ini lalu laju prediksi. */
+  function butuhSampai(ix, p, sampai) {
+    const n = selisihHari(ix.hariIni, sampai);
+    if (n <= 0) return 0;
+    const sisaBulan = selisihHari(ix.hariIni, akhirBulan(ix.hariIni.slice(0, 7)));
+    return Math.min(n, sisaBulan) * p.lajuKini + Math.max(0, n - sisaBulan) * p.lajuDepan;
+  }
+
+  function rencana(ix, id) {
+    const o = ix.obat.get(id), p = prediksi(ix, id), batas = akhirBulan(p.bulan);
+    let terpakai = 0, berguna = 0;
+    const risiko = [];
+    for (const b of batchObat(ix, id)) {
+      if (b.sisa <= 0 || b.ed < ix.hariIni) continue;
+      const bisa = Math.min(b.sisa, Math.max(0, Math.floor(butuhSampai(ix, p, b.ed) - terpakai)));
+      terpakai += bisa;
+      berguna += b.ed >= batas ? b.sisa : bisa;
+      if (bisa < b.sisa) risiko.push({ batch: b, sisa: b.sisa - bisa });
+    }
+    const butuh = butuhSampai(ix, p, batas) + p.cadangan;
+    const kurang = Math.max(0, Math.ceil(butuh - berguna), (o.min || 0) - stokLayak(ix, id));
+    const isi = Math.max(1, o.isi || 1);
+    const pesan = kurang > 0 ? Math.ceil(kurang / isi) * isi : 0;
+    let habis = null;
+    if (p.lajuKini > 0 || p.lajuDepan > 0) {
+      const sisaBulan = selisihHari(ix.hariIni, akhirBulan(ix.hariIni.slice(0, 7)));
+      let r = berguna, hari = 0;
+      const bulanIni = sisaBulan * p.lajuKini;
+      if (r <= bulanIni) hari = p.lajuKini > 0 ? Math.floor(r / p.lajuKini) : 0;
+      else hari = p.lajuDepan > 0 ? sisaBulan + Math.floor((r - bulanIni) / p.lajuDepan) : 9999;
+      habis = Math.min(hari, 9999);
+    }
+    return { obat: o, p, stok: stokLayak(ix, id), butuh: Math.ceil(butuh), pesan, biaya: pesan * hppAkhir(ix, id), habis, risiko };
+  }
+
+  /* ---------- Keuangan ---------- */
+  function labaRugi(ix, ym) {
+    const j = ix.jualBulan.get(ym) || { kotor: 0, diskon: 0, omzet: 0, hpp: 0, n: 0 };
+    const biaya = new Map();
+    let totalBiaya = 0, susut = 0;
+    for (const b of ix.s.biaya) if (b.tgl.startsWith(ym)) { biaya.set(b.kategori, (biaya.get(b.kategori) || 0) + b.jumlah); totalBiaya += b.jumlah; }
+    for (const x of ix.s.sesuai) if (x.t.startsWith(ym)) susut += -x.qty * x.hpp - (x.kembali || 0);
+    const labaKotor = j.omzet - j.hpp;
+    const pajak = pajakTahun(ix, +ym.slice(0, 4)).bulan[+ym.slice(5, 7) - 1].pph;
+    return { ...j, labaKotor, biaya: [...biaya].sort((a, b) => b[1] - a[1]), totalBiaya, susut, pajak, labaBersih: labaKotor - totalBiaya - susut - pajak };
+  }
+
+  function arusKas(ix, ym) {
+    const s = ix.s, j = ix.jualBulan.get(ym);
+    const masuk = j ? j.omzet : 0;
+    const retur = s.sesuai.reduce((n, x) => n + (x.t.startsWith(ym) ? x.kembali || 0 : 0), 0);
+    const beli = s.masuk.reduce((n, m) => n + (m.lunas && m.lunas.startsWith(ym) ? m.total : 0), 0);
+    const biaya = s.biaya.reduce((n, b) => n + (b.tgl.startsWith(ym) ? b.jumlah : 0), 0);
+    const pajak = s.pajak.reduce((n, p) => n + (p.setor.startsWith(ym) ? p.jumlah : 0), 0);
+    return { masuk, retur, beli, biaya, pajak, selisih: masuk + retur - beli - biaya - pajak };
+  }
+
+  const nilaiStok = ix => ix.s.batch.reduce((n, b) => n + (b.ed >= ix.hariIni ? b.sisa * b.hpp : 0), 0);
+  const utang = ix => ix.s.masuk.filter(m => !m.lunas).sort((a, b) => a.tempo < b.tempo ? -1 : 1);
+
+  /* ---------- Pajak ----------
+     PPh Final 0,5% dari omzet bruto sebelum diskon. Orang pribadi: Rp500 juta pertama dalam setahun tidak kena.
+     Dasar: PP 55/2022 sebagaimana diubah PP 20/2026. */
+  const BATAS_PKP = 4.8e9;
+  function pajakTahun(ix, tahun) {
+    const set = ix.s.setelan, bebas = set.wp === 'badan' ? 0 : 500e6, tarif = .005;
+    const kini = ix.hariIni.slice(0, 7);
+    let kum = (set.omzetAwal && set.omzetAwal[tahun]) || 0;
+    const awal = kum, bulan = [];
+    for (let m = 1; m <= 12; m++) {
+      const ym = `${tahun}-${dua(m)}`, omzet = ix.jualBulan.get(ym)?.kotor || 0;
+      const sebelum = kum;
+      kum += omzet;
+      const kena = Math.max(0, kum - bebas) - Math.max(0, sebelum - bebas);
+      const setor = ix.s.pajak.find(p => p.id === ym) || null;
+      const tempo = `${geserBulan(ym, 1)}-15`;
+      const pph = Math.floor(kena * tarif);
+      const status = ym > kini ? 'nanti' : setor ? 'lunas' : pph === 0 ? (ym === kini ? 'jalan' : 'nihil') : ym === kini ? 'jalan' : ix.hariIni > tempo ? 'telat' : 'tagih';
+      bulan.push({ ym, omzet, kumulatif: kum, kena, pph, tempo, setor, status });
+    }
+    return { tahun, awal, bebas, bulan, omzet: kum, pph: bulan.reduce((n, b) => n + b.pph, 0), disetor: bulan.reduce((n, b) => n + (b.setor ? b.setor.jumlah : 0), 0) };
+  }
+
+  /* ---------- Terlaris ---------- */
+  function terlaris(ix, dari, sampai, urut = 'qty') {
+    const out = [];
+    for (const [id, m] of ix.jualObat) {
+      const r = { obat: ix.obat.get(id), qty: 0, omzet: 0, laba: 0 };
+      if (!r.obat) continue;
+      for (const [h, x] of m) if (h >= dari && h <= sampai) { r.qty += x.qty; r.omzet += x.omzet; r.laba += x.laba; }
+      if (r.qty > 0) out.push(r);
+    }
+    return out.sort((a, b) => b[urut] - a[urut]);
+  }
+  function macet(ix, hari = 60) {
+    const batas = tambahHari(ix.hariIni, -hari), out = [];
+    for (const o of ix.s.obat) {
+      const stok = stokLayak(ix, o.id);
+      if (!stok || (ix.masukPertama.get(o.id) || ix.hariIni) > batas) continue;
+      let akhir = null;
+      for (const h of (ix.jualObat.get(o.id) || new Map()).keys()) if (!akhir || h > akhir) akhir = h;
+      if (!akhir || akhir < batas) out.push({ obat: o, stok, akhir, nilai: batchObat(ix, o.id).reduce((n, b) => n + (b.ed >= ix.hariIni ? b.sisa * b.hpp : 0), 0) });
+    }
+    return out.sort((a, b) => b.nilai - a.nilai);
+  }
+
+  /* ---------- Yang perlu dikerjakan ---------- */
+  function tugas(ix) {
+    const out = [], s = ix.s, aktif = s.obat.filter(o => o.aktif !== false);
+    const mati = s.batch.filter(b => b.sisa > 0 && b.ed < ix.hariIni);
+    if (mati.length) out.push({ jenis: 'mati', tingkat: 'bahaya', n: mati.length, nilai: mati.reduce((n, b) => n + b.sisa * b.hpp, 0) });
+    const r = aktif.map(o => rencana(ix, o.id));
+    const kosong = r.filter(x => x.stok === 0 && x.p.lajuKini > 0);
+    if (kosong.length) out.push({ jenis: 'kosong', tingkat: 'bahaya', n: kosong.length, daftar: kosong });
+    const segera = r.filter(x => x.stok > 0 && x.habis != null && x.habis <= 7 && x.pesan > 0).sort((a, b) => a.habis - b.habis);
+    if (segera.length) out.push({ jenis: 'habis', tingkat: 'awas', n: segera.length, daftar: segera });
+    const u = utang(ix).filter(m => selisihHari(ix.hariIni, m.tempo) <= 7);
+    if (u.length) out.push({ jenis: 'utang', tingkat: u.some(m => m.tempo < ix.hariIni) ? 'bahaya' : 'awas', n: u.length, nilai: u.reduce((n, m) => n + m.total, 0), telat: u.filter(m => m.tempo < ix.hariIni).length });
+    const lalu = geserBulan(ix.hariIni.slice(0, 7), -1);
+    const pj = [...pajakTahun(ix, +ix.hariIni.slice(0, 4)).bulan, ...pajakTahun(ix, +ix.hariIni.slice(0, 4) - 1).bulan].filter(b => b.status === 'telat' || (b.status === 'tagih' && b.ym === lalu));
+    if (pj.length) out.push({ jenis: 'pajak', tingkat: pj.some(b => b.status === 'telat') ? 'bahaya' : 'awas', n: pj.length, nilai: pj.reduce((n, b) => n + b.pph, 0), bulan: pj });
+    const risiko = r.flatMap(x => x.risiko.filter(k => selisihHari(ix.hariIni, k.batch.ed) <= 90));
+    if (risiko.length) out.push({ jenis: 'risiko', tingkat: 'awas', n: risiko.length, nilai: risiko.reduce((n, k) => n + k.sisa * k.batch.hpp, 0) });
+    return out;
+  }
+
+  /* ---------- Tanya data: membaca kalimat, lalu menjawab dari catatan ---------- */
+  const jarakKata = (a, b) => {
+    if (Math.abs(a.length - b.length) > 1) return 9;
+    let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const c = [i];
+      for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      p = c;
+    }
+    return p[b.length];
+  };
+  const KATA_UMUM = new Set(['tablet', 'strip', 'botol', 'sirup', 'salep', 'krim', 'kapsul', 'obat', 'tetes', 'mata', 'yang', 'bulan', 'hari', 'stok', 'harga', 'untuk', 'tahun', 'minggu']);
+  function cariObat(ix, q) {
+    const kata = q.toLowerCase().split(/[^a-z0-9]+/).filter(k => k.length >= 3 && !KATA_UMUM.has(k));
+    let hasil = [], puncak = 0;
+    for (const o of ix.s.obat) {
+      const nm = o.nama.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      let skor = 0;
+      for (const k of kata) for (const n of nm) {
+        if (KATA_UMUM.has(n)) continue;
+        if (n === k) skor += /^\d+$/.test(k) ? 1 : 4;
+        else if (k.length >= 4 && n.startsWith(k)) skor += 3;
+        else if (k.length >= 6 && n.length >= 6 && jarakKata(k, n) <= 1) skor += 2;
+      }
+      if (skor > 1) { if (skor > puncak) { puncak = skor; hasil = [o]; } else if (skor === puncak) hasil.push(o); }
+    }
+    return hasil;
+  }
+  function bacaPeriode(q, hariIni) {
+    const kini = hariIni.slice(0, 7), th = +hariIni.slice(0, 4);
+    if (/hari ini|sekarang/.test(q)) return { dari: hariIni, sampai: hariIni, nama: 'hari ini' };
+    if (/kemarin/.test(q)) { const k = tambahHari(hariIni, -1); return { dari: k, sampai: k, nama: 'kemarin' }; }
+    if (/minggu ini|seminggu|7 hari/.test(q)) return { dari: tambahHari(hariIni, -6), sampai: hariIni, nama: '7 hari terakhir' };
+    if (/tahun lalu/.test(q)) return { dari: `${th - 1}-01-01`, sampai: `${th - 1}-12-31`, nama: `tahun ${th - 1}` };
+    if (/tahun ini|setahun/.test(q)) return { dari: `${th}-01-01`, sampai: hariIni, nama: `tahun ${th}` };
+    const bulan = ym => ({ ym, dari: ym + '-01', sampai: akhirBulan(ym), nama: namaBulan(ym) });
+    if (/bulan (lalu|kemarin)/.test(q)) return bulan(geserBulan(kini, -1));
+    if (/bulan depan/.test(q)) return bulan(geserBulan(kini, 1));
+    for (let i = 0; i < 12; i++) if (new RegExp(`\\b${BULAN[i].toLowerCase()}\\b`).test(q)) {
+      const y = q.match(/\b20\d\d\b/);
+      let ym = `${y ? y[0] : th}-${dua(i + 1)}`;
+      if (!y && ym > kini) ym = `${th - 1}-${dua(i + 1)}`;
+      return bulan(ym);
+    }
+    return /bulan ini/.test(q) ? bulan(kini) : null;
+  }
+
+  function tanya(ix, teks) {
+    const q = ' ' + teks.toLowerCase().replace(/[?!.]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    const kini = ix.hariIni.slice(0, 7), per = bacaPeriode(q, ix.hariIni), ob = cariObat(ix, q), o = ob[0];
+    const ada = re => re.test(q);
+    const aktif = ix.s.obat.filter(x => x.aktif !== false);
+    const jumlah = (n, x) => `${angka(n)} ${x.satuan}`;
+    const habisTeks = r => r.habis == null ? 'belum ada penjualan' : r.stok === 0 ? 'sudah kosong' : r.habis > 365 ? 'cukup lebih dari setahun' : `cukup sampai ${tglTeks(tambahHari(ix.hariIni, r.habis))}`;
+
+    if (ada(/kedalu|kadalu|daluwarsa|expired|expire|\bed\b|basi/)) {
+      let l = ix.s.batch.filter(b => b.sisa > 0 && (!o || ob.includes(ix.obat.get(b.obatId)))).sort((a, b) => a.ed < b.ed ? -1 : 1);
+      let judul;
+      if (o) judul = `Tanggal kedaluwarsa ${ob.length === 1 ? o.nama : 'obat yang cocok'}`;
+      else if (per && per.ym) { l = l.filter(b => b.ed >= per.dari && b.ed <= per.sampai); judul = `Kedaluwarsa pada ${per.nama}`; }
+      else { l = l.filter(b => b.ed <= tambahHari(ix.hariIni, 90)); judul = 'Sudah atau akan kedaluwarsa dalam 90 hari'; }
+      return { teks: l.length ? `${judul}: ${l.length} batch, nilai modal ${rp(l.reduce((n, b) => n + b.sisa * b.hpp, 0))}.` : `${judul}: tidak ada.`, baris: l.slice(0, 8).map(b => [`${ix.obat.get(b.obatId).nama}, batch ${b.no}`, `ED ${edTeks(b.ed)}, sisa ${angka(b.sisa)}`]), ke: 'kedaluwarsa' };
+    }
+    if (ada(/pajak|pph/)) {
+      const p = pajakTahun(ix, per ? +per.dari.slice(0, 4) : +kini.slice(0, 4));
+      if (per && per.ym) { const b = p.bulan[+per.ym.slice(5, 7) - 1]; return { teks: `PPh Final ${per.nama}: ${rp(b.pph)} dari omzet ${rp(b.omzet)}. Batas setor ${tglTeks(b.tempo)}.`, baris: [], ke: 'pajak' }; }
+      return { teks: `PPh Final ${p.tahun} sejauh ini ${rp(p.pph)}, sudah disetor ${rp(p.disetor)}. Omzet ${rp(p.omzet)}.`, baris: p.bulan.filter(b => b.pph > 0).map(b => [namaBulan(b.ym), rp(b.pph)]), ke: 'pajak' };
+    }
+    if (ada(/utang|hutang|jatuh tempo|tagihan|faktur/)) {
+      const u = utang(ix);
+      return { teks: u.length ? `Ada ${u.length} faktur belum dibayar, total ${rp(u.reduce((n, m) => n + m.total, 0))}.` : 'Tidak ada faktur PBF yang belum dibayar.', baris: u.slice(0, 8).map(m => [`${m.pbf}, ${m.no}`, `${rp(m.total)}, tempo ${tglTeks(m.tempo)}`]), ke: 'keuangan-utang' };
+    }
+    if (ada(/tidak laku|nggak laku|gak laku|macet|lambat|mengendap/)) {
+      const m = macet(ix);
+      return { teks: m.length ? `${m.length} obat tidak terjual sama sekali dalam 60 hari, modal mengendap ${rp(m.reduce((n, x) => n + x.nilai, 0))}.` : 'Semua obat yang ada stoknya terjual dalam 60 hari terakhir.', baris: m.slice(0, 8).map(x => [x.obat.nama, `sisa ${jumlah(x.stok, x.obat)}`]), ke: 'terlaris' };
+    }
+    if (ada(/laba|untung|rugi|profit/)) {
+      const ym = per?.ym || kini, l = labaRugi(ix, ym);
+      return { teks: `Laba bersih ${namaBulan(ym)}: ${rp(l.labaBersih)}.`, baris: [['Penjualan', rp(l.omzet)], ['Modal obat terjual', rp(l.hpp)], ['Biaya operasional', rp(l.totalBiaya)], ['Obat rusak, musnah, retur', rp(l.susut)], ['PPh Final', rp(l.pajak)]], ke: 'keuangan' };
+    }
+    if (ada(/laris|laku|paling banyak|paling dibutuhkan|favorit|terbanyak/)) {
+      const p = per && per.dari <= ix.hariIni ? per : { dari: tambahHari(ix.hariIni, -29), sampai: ix.hariIni, nama: '30 hari terakhir' };
+      const t = terlaris(ix, p.dari, p.sampai);
+      return { teks: t.length ? `Paling banyak terjual ${p.nama}: ${t[0].obat.nama}, ${jumlah(t[0].qty, t[0].obat)}.` : `Belum ada penjualan ${p.nama}.`, baris: t.slice(0, 8).map(x => [x.obat.nama, jumlah(x.qty, x.obat)]), ke: 'terlaris' };
+    }
+    if (!o && ada(/pesan|order|restok|beli apa|menipis|habis|kosong|kurang|belanja/)) {
+      const r = aktif.map(x => rencana(ix, x.id)).filter(x => x.pesan > 0).sort((a, b) => (a.habis ?? 9e3) - (b.habis ?? 9e3));
+      return { teks: r.length ? `${r.length} obat perlu dipesan untuk kebutuhan sampai akhir ${namaBulan(geserBulan(kini, 1))}, perkiraan ${rp(r.reduce((n, x) => n + x.biaya, 0))}.` : 'Stok cukup sampai akhir bulan depan. Belum perlu pesan.', baris: r.slice(0, 8).map(x => [x.obat.nama, `pesan ${jumlah(x.pesan, x.obat)}, ${habisTeks(x)}`]), ke: 'prediksi' };
+    }
+    if (ada(/prediksi|perkiraan|ramal|butuh|bulan depan/) || (o && ada(/pesan|order|habis/))) {
+      if (o) {
+        const l = ob.slice(0, 6).map(x => rencana(ix, x.id)), r = l[0];
+        if (l.length === 1 && r.p.yakin === 'belum') return { teks: `${o.nama}: belum bisa diprediksi, ${r.p.terjual ? 'catatan penjualannya belum dua minggu' : 'belum pernah terjual'}. Stok ${jumlah(r.stok, o)}.`, baris: [], ke: `obat-${o.id}` };
+        if (l.length === 1) return { teks: `${o.nama}: perkiraan terjual ${namaBulan(r.p.bulan)} sekitar ${jumlah(r.p.qty, o)} (antara ${angka(r.p.bawah)} dan ${angka(r.p.atas)}). Stok ${jumlah(r.stok, o)}, ${habisTeks(r)}. ${r.pesan ? `Saran pesan ${jumlah(r.pesan, o)}.` : 'Belum perlu pesan.'}`, baris: [], ke: `obat-${o.id}` };
+        return { teks: `Perkiraan kebutuhan ${namaBulan(r.p.bulan)}:`, baris: l.map(x => [x.obat.nama, `${jumlah(x.p.qty, x.obat)}, stok ${angka(x.stok)}`]), ke: 'prediksi' };
+      }
+      const r = aktif.map(x => rencana(ix, x.id)).filter(x => x.p.qty > 0).sort((a, b) => b.p.qty - a.p.qty);
+      return { teks: r.length ? `Perkiraan paling banyak dibutuhkan ${namaBulan(geserBulan(kini, 1))}: ${r[0].obat.nama}, sekitar ${jumlah(r[0].p.qty, r[0].obat)}.` : 'Belum cukup catatan penjualan untuk membuat prediksi.', baris: r.slice(0, 8).map(x => [x.obat.nama, jumlah(x.p.qty, x.obat)]), ke: 'prediksi' };
+    }
+    if (ada(/pengeluaran|biaya/)) {
+      const ym = per?.ym || kini, l = labaRugi(ix, ym);
+      return { teks: `Biaya operasional ${namaBulan(ym)}: ${rp(l.totalBiaya)}.`, baris: l.biaya.map(b => [b[0], rp(b[1])]), ke: 'keuangan-biaya' };
+    }
+    if (ada(/omzet|omset|penjualan|pendapatan|pemasukan|terjual/)) {
+      const p = per || { dari: kini + '-01', sampai: ix.hariIni, nama: namaBulan(kini) };
+      if (o) {
+        const l = terlaris(ix, p.dari, p.sampai).filter(x => ob.includes(x.obat));
+        return { teks: l.length ? `Terjual ${p.nama}:` : `${o.nama} belum terjual ${p.nama}.`, baris: l.map(x => [x.obat.nama, `${jumlah(x.qty, x.obat)}, ${rp(x.omzet)}`]), ke: 'terlaris' };
+      }
+      let t = 0, n = 0;
+      for (const [h, x] of ix.jualHari) if (h >= p.dari && h <= p.sampai) { t += x.omzet; n += x.n; }
+      return { teks: `Penjualan ${p.nama}: ${rp(t)} dari ${angka(n)} transaksi.`, baris: [], ke: 'keuangan-penjualan' };
+    }
+    if (o) {
+      const l = ob.slice(0, 8).map(x => rencana(ix, x.id));
+      if (l.length === 1) return { teks: `${o.nama}: stok ${jumlah(l[0].stok, o)}, harga ${rp(o.harga)} per ${o.satuan}, ${habisTeks(l[0])}.${o.rak ? ` Ada di rak ${o.rak}.` : ''}`, baris: [], ke: `obat-${o.id}` };
+      return { teks: `Ada ${ob.length} obat yang cocok:`, baris: l.map(x => [x.obat.nama, `stok ${angka(x.stok)}, ${rp(x.obat.harga)}`]), ke: 'obat' };
+    }
+    return { teks: 'Pertanyaan itu belum bisa saya baca. Coba sebut nama obat, atau pakai kata seperti stok, pesan, kedaluwarsa, laba, pajak, utang, laris.', baris: [], ke: null };
+  }
+
+  /* ---------- Impor dari Excel (CSV atau hasil tempel) ---------- */
+  function pecahTabel(teks) {
+    const t = teks.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+    if (!t) return [];
+    const awal = t.split('\n')[0], pisah = awal.includes('\t') ? '\t' : awal.split(';').length > awal.split(',').length ? ';' : ',';
+    const baris = [];
+    let sel = '', b = [], kutip = false;
+    for (let i = 0; i <= t.length; i++) {
+      const c = t[i];
+      if (kutip) { if (c === '"') { if (t[i + 1] === '"') { sel += '"'; i++; } else kutip = false; } else if (c === undefined) { b.push(sel.trim()); baris.push(b); } else sel += c; }
+      else if (c === '"' && !sel.trim()) { kutip = true; sel = ''; }
+      else if (c === pisah) { b.push(sel.trim()); sel = ''; }
+      else if (c === '\n' || c === undefined) { b.push(sel.trim()); if (b.some(Boolean)) baris.push(b); b = []; sel = ''; }
+      else sel += c;
+    }
+    return baris;
+  }
+  const KOLOM_IMPOR = {
+    nama: ['nama', 'nama obat', 'obat', 'produk', 'nama barang', 'nama produk'], golongan: ['golongan', 'jenis'], satuan: ['satuan', 'unit'],
+    isi: ['isi per box', 'isi', 'isi box'], harga: ['harga jual', 'harga', 'hj'], hpp: ['harga beli', 'modal', 'hpp', 'harga modal'],
+    stok: ['stok', 'jumlah', 'qty', 'stock'], batch: ['no batch', 'batch', 'nomor batch'], ed: ['kedaluwarsa', 'ed', 'kadaluarsa', 'kadaluwarsa', 'kedaluarsa', 'expired', 'exp', 'tanggal kedaluwarsa'],
+    min: ['stok minimum', 'stok min', 'min'], rak: ['rak', 'lokasi'], barcode: ['barcode', 'kode'],
+  };
+  const bacaGolongan = v => {
+    const g = String(v || '').toLowerCase().replace(/^obat\s+/, '').replace(/[^a-z]+/g, ' ').trim();
+    if (!g) return 'belum';
+    if (/terbatas/.test(g)) return 'bebas-terbatas';
+    if (/^bebas|^b$|^otc$/.test(g)) return 'bebas';
+    if (/keras|^k$|^g$/.test(g)) return 'keras';
+    if (/psikotropi/.test(g)) return 'psikotropika';
+    if (/narkoti/.test(g)) return 'narkotika';
+    if (/herbal|jamu|fitofarmaka|oht/.test(g)) return 'herbal';
+    if (/alkes|alat|bmhp/.test(g)) return 'alkes';
+    return null;
+  };
+  function bacaImpor(teks) {
+    const t = pecahTabel(teks);
+    if (t.length < 2) return { salah: 'Tabelnya kosong. Baris pertama harus judul kolom, lalu satu obat per baris.', baris: [] };
+    const judul = t[0].map(x => x.toLowerCase().replace(/[^a-z]+/g, ' ').trim()), kol = {};
+    for (const k in KOLOM_IMPOR) { const i = judul.findIndex(j => KOLOM_IMPOR[k].includes(j)); if (i >= 0) kol[k] = i; }
+    if (kol.nama == null || kol.harga == null) return { salah: 'Kolom "Nama obat" dan "Harga jual" harus ada di baris pertama.', baris: [] };
+    const baris = t.slice(1).map((r, i) => {
+      const v = k => (kol[k] == null ? '' : r[kol[k]] || ''), salah = [];
+      const bil = (k, nama, bawaan) => { if (!v(k)) return bawaan; const n = bacaAngka(v(k)); if (Number.isNaN(n) || n < 0) { salah.push(`${nama} "${v(k)}" bukan angka`); return 0; } return n; };
+      const d = { nama: v('nama'), golongan: bacaGolongan(v('golongan')), satuan: v('satuan').toLowerCase() || 'strip', isi: bil('isi', 'isi per box', 1) || 1, harga: bil('harga', 'harga jual', 0), hpp: bil('hpp', 'harga beli', 0), stok: bil('stok', 'stok', 0), batch: v('batch') || 'AWAL', ed: null, min: bil('min', 'stok minimum', 0), rak: v('rak'), barcode: v('barcode') };
+      if (!d.nama) salah.push('nama obat kosong');
+      if (!d.golongan) salah.push(`golongan "${v('golongan')}" tidak dikenal`);
+      if (!d.harga && !salah.length) salah.push('harga jual kosong');
+      if (!Number.isInteger(d.stok)) salah.push('stok harus bilangan bulat');
+      if (v('ed')) { d.ed = bacaED(v('ed')); if (!d.ed) salah.push(`tanggal kedaluwarsa "${v('ed')}" tidak terbaca`); }
+      else if (d.stok > 0) salah.push('ada stok tetapi tanggal kedaluwarsa kosong');
+      return { no: i + 2, data: d, salah };
+    });
+    return { salah: null, baris };
+  }
+
+  return {
+    pecahTabel, bacaImpor,
+    BULAN, tgl, waktu, tambahHari, selisihHari, hariDalamBulan, akhirBulan, geserBulan, jarakBulan, namaBulan, bulanPendek, tglTeks, edTeks,
+    bacaAngka, bacaED, angka, rp, rpPendek, bangunIndeks, batchObat, stokLayak, stokMati, hppAkhir, ambilFEFO, kartuStok, rekapBulan, JENIS_SESUAI,
+    ramal, prediksi, rencana, labaRugi, arusKas, nilaiStok, utang, BATAS_PKP, pajakTahun, terlaris, macet, tugas, cariObat, tanya,
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Inti;
+</script>
+<script>
+/* Data contoh: apotek rekaan dengan 16 bulan transaksi, supaya semua halaman langsung ada isinya.
+   Harga, PBF, dokter, dan pasien di sini karangan. Angka acaknya tetap, jadi hasilnya sama setiap kali dibuat. */
+const Contoh = (() => {
+  'use strict';
+  const I = typeof Inti !== 'undefined' ? Inti : require('./inti.js');
+
+  /* nama, golongan, satuan, isi per box, harga jual, modal, laju per hari, musim, tren per bulan, rak */
+  const DAFTAR = [
+    ['Paracetamol 500 mg', 'bebas', 'strip', 10, 5000, 3600, 9, 'hujan', 1.005, 'A1'],
+    ['Paracetamol sirup 60 ml', 'bebas', 'botol', 1, 12000, 8900, 2.2, 'hujan', 1, 'A1'],
+    ['Ibuprofen 400 mg', 'bebas-terbatas', 'strip', 10, 8000, 5900, 3, 'rata', 1.01, 'A1'],
+    ['Asam mefenamat 500 mg', 'keras', 'strip', 10, 7000, 4900, 5, 'rata', 1, 'C1'],
+    ['Natrium diklofenak 50 mg', 'keras', 'strip', 5, 8500, 6100, 2.4, 'rata', 1, 'C1'],
+    ['Antasida tablet kunyah', 'bebas', 'strip', 10, 6000, 4300, 4.2, 'puasa', 1, 'A2'],
+    ['Antasida suspensi 60 ml', 'bebas', 'botol', 1, 14000, 10300, 1.4, 'puasa', 1, 'A2'],
+    ['Omeprazole 20 mg', 'keras', 'strip', 3, 15000, 10800, 2.8, 'puasa', 1.02, 'C1'],
+    ['Lansoprazole 30 mg', 'keras', 'strip', 2, 18000, 13200, 1.5, 'puasa', 1.015, 'C1'],
+    ['Domperidone 10 mg', 'keras', 'strip', 10, 9000, 6500, 1.6, 'rata', 1, 'C1'],
+    ['Loperamide 2 mg', 'keras', 'strip', 10, 6000, 4100, .5, 'pancaroba', 1, 'C2'],
+    ['Oralit sachet', 'bebas', 'sachet', 25, 1500, 900, 6, 'pancaroba', 1, 'A2'],
+    ['Attapulgite 600 mg', 'bebas', 'strip', 10, 9500, 6900, 1.3, 'pancaroba', 1, 'A2'],
+    ['CTM 4 mg', 'bebas-terbatas', 'strip', 10, 4000, 2600, 4, 'hujan', .995, 'B1'],
+    ['Cetirizine 10 mg', 'bebas-terbatas', 'strip', 5, 10000, 7000, 3.6, 'hujan', 1.015, 'B1'],
+    ['Loratadine 10 mg', 'bebas-terbatas', 'strip', 5, 11000, 7900, 1.3, 'hujan', 1.01, 'B1'],
+    ['Ambroxol 30 mg', 'bebas-terbatas', 'strip', 10, 7500, 5200, 4, 'hujan', 1, 'B2'],
+    ['OBH sirup 100 ml', 'bebas-terbatas', 'botol', 1, 17500, 13000, 2.7, 'hujan', 1, 'B2'],
+    ['Obat flu kombinasi', 'bebas-terbatas', 'strip', 25, 5500, 4000, 8, 'hujan', 1.005, 'B2'],
+    ['Dexamethasone 0,5 mg', 'keras', 'strip', 10, 5000, 3300, 2.6, 'rata', 1, 'C2'],
+    ['Methylprednisolone 4 mg', 'keras', 'strip', 10, 14000, 9900, 1.7, 'hujan', 1, 'C2'],
+    ['Amoxicillin 500 mg', 'keras', 'strip', 10, 9000, 6400, 5.5, 'hujan', 1, 'C2'],
+    ['Cefadroxil 500 mg', 'keras', 'strip', 5, 16000, 11600, 1.9, 'hujan', 1.01, 'C2'],
+    ['Ciprofloxacin 500 mg', 'keras', 'strip', 5, 13000, 9300, 1.4, 'rata', 1, 'C2'],
+    ['Amlodipine 5 mg', 'keras', 'strip', 10, 9000, 5900, 5, 'rata', 1.025, 'C3'],
+    ['Amlodipine 10 mg', 'keras', 'strip', 10, 12000, 8000, 3.2, 'rata', 1.025, 'C3'],
+    ['Captopril 25 mg', 'keras', 'strip', 10, 6000, 3900, 2.2, 'rata', .975, 'C3'],
+    ['Metformin 500 mg', 'keras', 'strip', 10, 7000, 4600, 5.2, 'rata', 1.02, 'C3'],
+    ['Glimepiride 2 mg', 'keras', 'strip', 5, 13500, 9400, 2.1, 'rata', 1.02, 'C3'],
+    ['Simvastatin 20 mg', 'keras', 'strip', 10, 11000, 7300, 2.7, 'rata', 1.015, 'C3'],
+    ['Allopurinol 100 mg', 'keras', 'strip', 10, 6500, 4300, 3, 'rata', 1.01, 'C3'],
+    ['Asam folat 1 mg', 'bebas', 'strip', 10, 5500, 3700, 1.4, 'rata', 1, 'A3'],
+    ['Vitamin C 500 mg', 'bebas', 'strip', 10, 8000, 5600, 4.5, 'hujan', 1, 'A3'],
+    ['Vitamin B kompleks', 'bebas', 'strip', 10, 6000, 4000, 4, 'rata', 1, 'A3'],
+    ['Zinc 20 mg', 'bebas', 'strip', 10, 9000, 6200, 1.1, 'pancaroba', 1, 'A3'],
+    ['Minyak kayu putih 60 ml', 'bebas', 'botol', 1, 26000, 20500, 2.4, 'hujan', 1, 'D1'],
+    ['Povidone iodine 30 ml', 'bebas', 'botol', 1, 11000, 7800, 1.2, 'rata', 1, 'D1'],
+    ['Gentamicin salep 5 g', 'keras', 'tube', 1, 9000, 6200, .7, 'rata', 1, 'C4'],
+    ['Ketoconazole krim 10 g', 'keras', 'tube', 1, 12500, 8800, .8, 'hujan', 1, 'C4'],
+    ['Tetes mata kloramfenikol', 'keras', 'botol', 1, 14500, 10300, .6, 'rata', 1, 'C4'],
+    ['Jamu masuk angin sachet', 'herbal', 'sachet', 12, 4500, 3400, 9, 'hujan', 1, 'D2'],
+    ['Masker medis', 'alkes', 'box', 1, 25000, 17500, 1, 'hujan', .98, 'D3'],
+    ['Kasa steril', 'alkes', 'box', 1, 13000, 9000, .7, 'rata', 1, 'D3'],
+    ['Diazepam 2 mg', 'psikotropika', 'strip', 10, 8000, 5400, .22, 'rata', 1, 'Lemari khusus'],
+    ['Codeine 10 mg', 'narkotika', 'strip', 10, 22000, 16000, .12, 'rata', 1, 'Lemari khusus'],
+  ];
+  const MUSIM = {
+    rata: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    hujan: [1.35, 1.3, 1.15, 1, .9, .8, .78, .78, .85, 1, 1.2, 1.35],
+    pancaroba: [1, .95, 1.25, 1.4, 1.1, .8, .75, .8, 1, 1.35, 1.3, 1.05],
+    puasa: [1, 1.35, 1.4, 1.05, 1, .95, .95, .95, 1, 1, 1, 1],
+  };
+  const PBF = ['PBF Contoh A', 'PBF Contoh B', 'PBF Contoh C'];
+
+  function acak(benih) {
+    return () => {
+      benih = (benih + 0x6D2B79F5) | 0;
+      let t = Math.imul(benih ^ (benih >>> 15), 1 | benih);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buat(sekarang) {
+    const r = acak(7331), hariIni = I.tgl(sekarang), jamKini = I.waktu(sekarang).slice(11);
+    const poisson = l => { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= r(); } while (p > L); return k - 1; };
+    const bulat = (a, b) => a + Math.floor(r() * (b - a + 1));
+    const s = { setelan: null, obat: [], batch: [], jual: [], masuk: [], sesuai: [], biaya: [], pajak: [] };
+    const mulai = I.geserBulan(hariIni.slice(0, 7), -15) + '-01';
+    const punya = new Map();
+    let nb = 0, nf = 0;
+
+    DAFTAR.forEach(([nama, golongan, satuan, isi, harga], i) => {
+      const id = 'c' + String(i + 1).padStart(2, '0');
+      s.obat.push({ id, nama, golongan, satuan, isi, harga, min: 0, rak: DAFTAR[i][9], barcode: '', aktif: true });
+      punya.set(id, []);
+    });
+    const tambahBatch = (o, i, tgl, qty, ed, masukId) => {
+      const b = { id: 'cb' + (++nb), obatId: o.id, no: `${o.nama.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase()}${tgl.slice(2, 4)}${tgl.slice(5, 7)}${String(nb % 100).padStart(2, '0')}`, ed, hpp: DAFTAR[i][5], awal: qty, sisa: qty, masukId: masukId || null, tgl };
+      s.batch.push(b); punya.get(o.id).push(b);
+      return b;
+    };
+    const laju = (i, ym) => {
+      const [, , , , , , dasar, musim, tren] = DAFTAR[i];
+      return dasar * 1.7 * MUSIM[musim][+ym.slice(5, 7) - 1] * tren ** I.jarakBulan(mulai.slice(0, 7), ym);
+    };
+    const kotak = (n, isi) => Math.max(isi, Math.ceil(n / isi) * isi);
+    const faktur = (tgl, baris) => {
+      if (!baris.length) return;
+      const pbf = PBF[nf % 3], id = 'cf' + (++nf), tempo = I.tambahHari(tgl, 30);
+      const items = baris.map(({ i, qty, ed }) => {
+        const o = s.obat[i], b = tambahBatch(o, i, tgl, qty, ed, id);
+        return { obatId: o.id, nama: o.nama, batchId: b.id, batch: b.no, ed, qty, hpp: b.hpp, total: qty * b.hpp };
+      });
+      s.masuk.push({ id, no: `F${tgl.slice(2, 4)}${tgl.slice(5, 7)}-${String(100 + nf)}`, pbf, tgl, items, total: items.reduce((n, x) => n + x.total, 0), ppn: Math.round(items.reduce((n, x) => n + x.total, 0) * 11 / 111), tempo, lunas: I.tambahHari(tempo, -2) <= hariIni ? I.tambahHari(tempo, -2) : null });
+    };
+
+    s.obat.forEach((o, i) => tambahBatch(o, i, mulai, kotak(laju(i, mulai.slice(0, 7)) * 32 + 2, o.isi), I.akhirBulan(I.geserBulan(mulai.slice(0, 7), bulat(18, 26)))));
+
+    let nj = 0, dow = new Date(+mulai.slice(0, 4), +mulai.slice(5, 7) - 1, 1).getDay();
+    const akhirPesan = I.tambahHari(hariIni, -13), titipan = I.tambahHari(hariIni, -25);
+    const SEPI = { 10: 90, 37: 50, 38: 130, 39: 60 };
+    for (let h = mulai; h <= hariIni; h = I.tambahHari(h, 1), dow = (dow + 1) % 7) {
+      const ym = h.slice(0, 7);
+      if (dow === 1 && h < akhirPesan) {
+        const baris = [];
+        s.obat.forEach((o, i) => {
+          const l = laju(i, ym), stok = punya.get(o.id).reduce((n, b) => n + (b.ed >= h ? b.sisa : 0), 0);
+          if (stok < l * 16 + 1) baris.push({ i, qty: kotak(l * 34 + 3, o.isi), ed: I.akhirBulan(I.geserBulan(ym, bulat(14, 28))) });
+        });
+        for (let k = 0; k < baris.length; k += 12) faktur(h, baris.slice(k, k + 12));
+      }
+      /* Kiriman obat lambat jual dengan sisa umur pendek, supaya halaman kedaluwarsa ada contohnya. */
+      if (h === titipan) faktur(h, Object.entries(SEPI).map(([i, qty], k) => ({ i: +i, qty: kotak(qty, s.obat[i].isi), ed: I.tambahHari(hariIni, [38, -6, 71, 24][k]) })));
+
+      let baris = [];
+      s.obat.forEach((o, i) => {
+        const rataQty = o.golongan === 'psikotropika' || o.golongan === 'narkotika' ? 1 : 2.55;
+        const n = poisson(laju(i, ym) * (dow === 0 ? .7 : 1.05) / rataQty);
+        for (let k = 0; k < n; k++) baris.push({ i, qty: rataQty === 1 ? 1 : [1, 1, 1, 2, 2, 2, 3, 3, 4, 5][bulat(0, 9)], u: r() });
+      });
+      baris.sort((a, b) => a.u - b.u);
+      const hari = [];
+      while (baris.length) {
+        const ambil = baris.splice(0, [1, 1, 2, 2, 3, 3, 3, 4][bulat(0, 7)]), gabung = new Map();
+        for (const x of ambil) gabung.set(x.i, (gabung.get(x.i) || 0) + x.qty);
+        hari.push({ jam: `${String(bulat(7, 20)).padStart(2, '0')}:${String(bulat(0, 59)).padStart(2, '0')}`, gabung });
+      }
+      hari.sort((a, b) => a.jam < b.jam ? -1 : 1);
+      let urut = 0;
+      for (const { jam, gabung } of hari) {
+        if (h === hariIni && jam > jamKini) break;
+        const items = [];
+        let resep = null;
+        for (const [i, minta] of gabung) {
+          const o = s.obat[i], ada = punya.get(o.id).reduce((n, b) => n + (b.ed >= h ? b.sisa : 0), 0), qty = Math.min(minta, ada);
+          if (!qty) continue;
+          const { alok } = I.ambilFEFO(punya.get(o.id), qty, h);
+          for (const a of alok) s.batch[+a.batchId.slice(2) - 1].sisa -= a.qty;
+          items.push({ obatId: o.id, nama: o.nama, satuan: o.satuan, qty, harga: o.harga, alok });
+          if (o.golongan === 'keras' && !resep) resep = r() < .5 ? { dasar: 'resep', no: `R${100 + bulat(1, 800)}`, dokter: 'dr. Contoh', pasien: 'Pasien contoh' } : { dasar: 'owa', no: '', dokter: '', pasien: '' };
+          if (o.golongan === 'psikotropika' || o.golongan === 'narkotika') resep = { dasar: 'resep', no: `R${100 + bulat(1, 800)}`, dokter: 'dr. Contoh', pasien: 'Pasien contoh' };
+        }
+        if (!items.length) continue;
+        const kotor = items.reduce((n, x) => n + x.qty * x.harga, 0), diskon = r() < .03 ? Math.round(kotor * .05 / 500) * 500 : 0;
+        const total = kotor - diskon, m = r(), metode = m < .7 ? 'tunai' : m < .93 ? 'qris' : 'transfer';
+        s.jual.push({ id: 'cj' + (++nj), no: `${h.slice(2, 4)}${h.slice(5, 7)}${h.slice(8, 10)}-${String(++urut).padStart(3, '0')}`, t: `${h}T${jam}`, items, diskon, total, bayar: metode === 'tunai' ? Math.ceil(total / 5000) * 5000 : total, metode, resep, batal: false });
+      }
+      if (h.endsWith('-25')) s.biaya.push({ id: 'cg' + h, tgl: h, kategori: 'Gaji', ket: '3 karyawan', jumlah: 6600000 });
+      if (h.endsWith('-10')) {
+        s.biaya.push({ id: 'cl' + h, tgl: h, kategori: 'Listrik dan air', ket: '', jumlah: 480000 + bulat(0, 14) * 10000 });
+        s.biaya.push({ id: 'ci' + h, tgl: h, kategori: 'Internet dan pulsa', ket: '', jumlah: 325000 });
+      }
+      if (h.endsWith('-05')) s.biaya.push({ id: 'cp' + h, tgl: h, kategori: 'Perlengkapan', ket: 'Etiket, plastik, kertas struk', jumlah: 150000 + bulat(0, 12) * 10000 });
+    }
+
+    s.setelan = { id: 'setelan', contoh: true, nama: 'Apotek Contoh', alamat: 'Sumenep, Madura', telp: '', sia: '', apoteker: '', sipa: '', wp: 'op', untung: 30, omzetAwal: {}, cadangan: null, catatanStruk: 'Semoga lekas sembuh.' };
+
+    const ix = I.bangunIndeks(s, hariIni);
+    /* 16 bulan bisa menyentuh tiga tahun, misalnya Oktober 2025 sampai Januari 2027. */
+    for (let y = +mulai.slice(0, 4); y <= +hariIni.slice(0, 4); y++) for (const b of I.pajakTahun(ix, y).bulan) {
+      if (b.pph > 0 && b.tempo <= hariIni && b.ym < hariIni.slice(0, 7)) s.pajak.push({ id: b.ym, setor: I.tambahHari(b.tempo, -3), jumlah: b.pph, ntpn: '' });
+    }
+    return s;
+  }
+  return { buat };
+})();
+if (typeof module !== 'undefined') module.exports = Contoh;
+</script>
+<script>
+/* Ringkasan untuk halaman pantau pemilik. Inilah satu-satunya data yang nanti keluar dari laptop kasir,
+   jadi nama pasien, dokter, dan nomor resep sengaja tidak pernah disalin ke sini. */
+const Ringkasan = (() => {
+  'use strict';
+  const I = typeof Inti !== 'undefined' ? Inti : require('./inti.js');
+  const HARI = 31, BULAN = 12, PEKAN_BANDING = 4;
+
+  function buat(s, sekarang) {
+    const hariIni = I.tgl(sekarang), dibuat = I.waktu(sekarang), jam = dibuat.slice(11), kini = hariIni.slice(0, 7);
+    const ix = I.bangunIndeks(s, hariIni), aktif = s.obat.filter(o => o.aktif !== false);
+
+    const jualan = new Map(), awal = I.tambahHari(hariIni, -(HARI - 1) - 7 * PEKAN_BANDING);
+    for (const j of s.jual) { const h = j.t.slice(0, 10); if (h < awal) continue; if (!jualan.has(h)) jualan.set(h, []); jualan.get(h).push(j); }
+    const jumlah = (l, f = j => j.total) => l.reduce((n, j) => n + f(j), 0);
+
+    /* Pembanding: hari yang sama di empat minggu sebelumnya. Untuk hari ini dipotong pada jam yang sama, supaya pagi tidak dibandingkan dengan sehari penuh. */
+    const biasanya = (h, sampai) => {
+      const l = [];
+      for (let k = 1; k <= PEKAN_BANDING; k++) { const d = I.tambahHari(h, -7 * k); if (ix.mulai && d >= ix.mulai) l.push(jumlah((jualan.get(d) || []).filter(j => !j.batal && j.t.slice(11) <= sampai))); }
+      return l.length < 2 ? null : Math.round(l.reduce((a, b) => a + b, 0) / l.length);
+    };
+
+    const hari = {};
+    for (let k = HARI - 1; k >= 0; k--) {
+      const h = I.tambahHari(hariIni, -k);
+      if (h !== hariIni && (!ix.mulai || h < ix.mulai)) continue; /* hari ini selalu ada, walau belum ada penjualan */
+      const l = (jualan.get(h) || []).slice().sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0), sah = l.filter(j => !j.batal), batal = l.filter(j => j.batal), r = ix.jualHari.get(h) || { omzet: 0, hpp: 0, diskon: 0, n: 0 };
+      const metode = {};
+      for (const j of sah) metode[j.metode] = (metode[j.metode] || 0) + j.total;
+      hari[h] = {
+        omzet: r.omzet, n: r.n, labaKotor: r.omzet - r.hpp, diskon: r.diskon, metode, batal: { n: batal.length, nilai: jumlah(batal) },
+        biasanya: biasanya(h, h === hariIni ? jam : '24:00'),
+        transaksi: l.map(j => ({ no: j.no, jam: j.t.slice(11), isi: j.items.map(i => [i.nama, i.qty]), total: j.total, diskon: j.diskon, metode: j.metode, batal: !!j.batal })),
+      };
+    }
+
+    const bulan = [];
+    for (let k = BULAN - 1; k >= 0; k--) {
+      const ym = I.geserBulan(kini, -k);
+      if (ym !== kini && (!ix.mulai || ym < ix.mulai.slice(0, 7))) continue;
+      const l = I.labaRugi(ix, ym);
+      bulan.push({ ym, n: l.n, omzet: l.omzet, hpp: l.hpp, labaKotor: l.labaKotor, biaya: l.biaya, totalBiaya: l.totalBiaya, susut: l.susut, pajak: l.pajak, labaBersih: l.labaBersih });
+    }
+
+    const tugas = new Map(I.tugas(ix).map(t => [t.jenis, t])), punya = (jenis, id) => !!tugas.get(jenis)?.daftar.some(r => r.obat.id === id);
+    const rencana = aktif.map(o => I.rencana(ix, o.id)), risiko = new Map(rencana.flatMap(r => r.risiko.map(k => [k.batch.id, k.sisa])));
+    const stok = rencana.map(r => ({ nama: r.obat.nama, satuan: r.obat.satuan, harga: r.obat.harga, stok: r.stok, habis: r.habis, pesan: r.pesan, keadaan: punya('kosong', r.obat.id) ? 'kosong' : punya('habis', r.obat.id) ? 'segera' : '' }));
+    const ed = s.batch.filter(b => b.sisa > 0 && b.ed <= I.tambahHari(hariIni, 90)).sort((a, b) => a.ed < b.ed ? -1 : a.ed > b.ed ? 1 : 0)
+      .map(b => ({ nama: ix.obat.get(b.obatId)?.nama || 'Obat dihapus', satuan: ix.obat.get(b.obatId)?.satuan || '', batch: b.no, ed: b.ed, sisa: b.sisa, nilai: b.sisa * b.hpp, takHabis: b.ed < hariIni ? b.sisa : risiko.get(b.id) || 0 }));
+    const perluPesan = rencana.filter(r => r.pesan > 0);
+
+    return {
+      versi: 1, apotek: s.setelan.nama, contoh: !!s.setelan.contoh, dibuat, hariIni, hari, bulan, stok, ed,
+      utang: I.utang(ix).map(m => ({ pbf: m.pbf, no: m.no, tempo: m.tempo, total: m.total })),
+      pajak: (tugas.get('pajak')?.bulan || []).map(b => ({ ym: b.ym, pph: b.pph, tempo: b.tempo, telat: b.status === 'telat' })).sort((a, b) => a.ym < b.ym ? -1 : 1),
+      pesan: { n: perluPesan.length, biaya: perluPesan.reduce((n, r) => n + r.biaya, 0) },
+      terlaris: I.terlaris(ix, I.tambahHari(hariIni, -29), hariIni).slice(0, 5).map(r => ({ nama: r.obat.nama, satuan: r.obat.satuan, qty: r.qty })),
+      nilaiStok: I.nilaiStok(ix),
+    };
+  }
+  return { buat };
+})();
+if (typeof module !== 'undefined') module.exports = Ringkasan;
+</script>
+<script>
+/* Halaman pantau pemilik. Hanya membaca satu ringkasan (lihat ringkasan.js), tidak pernah menulis ke data apotek.
+   Sekarang ringkasannya dibuat dari data contoh. Nanti cukup isi ambil() yang diganti dengan kiriman dari laptop kasir. */
+(() => {
+  'use strict';
+  const { rp, rpPendek, angka, tglTeks, namaBulan, bulanPendek, tambahHari, selisihHari } = Inti;
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const METODE = { tunai: 'Tunai', qris: 'QRIS', transfer: 'Transfer' }, TAB = [['hari', 'Hari ini'], ['stok', 'Stok'], ['uang', 'Uang']];
+  const MENIT_TELAT = 30;
+  const U = { putus: false, cari: '', saring: 'cek', semua: false };
+  let R = null;
+
+  /* ---------- Sumber data: contoh ---------- */
+  const tambahan = []; /* penjualan tiruan yang dibuat dari tombol coba */
+  let sumber = null; /* membuat 16 bulan data contoh berat untuk HP, jadi dipakai ulang selama 5 menit */
+  function ambil() {
+    const t = new Date(Date.now() - (U.putus ? 2 * 36e5 : 0)), sampai = Inti.waktu(t);
+    if (!sumber || sumber.putus !== U.putus || Math.abs(t - sumber.t) >= 3e5 || Inti.tgl(t) !== Inti.tgl(sumber.t)) sumber = { t, putus: U.putus, S: Contoh.buat(t), sudah: 0 };
+    const S = sumber.S;
+    while (sumber.sudah < tambahan.length && tambahan[sumber.sudah].t <= sampai) {
+      const x = tambahan[sumber.sudah++], o = S.obat.find(z => z.id === x.obatId), milik = S.batch.filter(b => b.obatId === o.id), { alok, kurang } = Inti.ambilFEFO(milik, x.qty, Inti.tgl(t));
+      if (kurang) continue;
+      for (const a of alok) milik.find(b => b.id === a.batchId).sisa -= a.qty;
+      const h = x.t.slice(0, 10), n = S.jual.filter(j => j.t.startsWith(h)).length + 1;
+      S.jual.push({ id: 'tiruan' + n, no: `${h.slice(2).replace(/-/g, '')}-${String(n).padStart(3, '0')}`, t: x.t, items: [{ obatId: o.id, nama: o.nama, satuan: o.satuan, qty: x.qty, harga: o.harga, alok }], diskon: 0, total: x.qty * o.harga, bayar: x.qty * o.harga, metode: x.metode, resep: null, batal: false });
+    }
+    return Ringkasan.buat(S, t);
+  }
+
+  /* ---------- Alat tampilan ---------- */
+  let jamKabar;
+  const kabar = t => { $('#kabar').textContent = t; clearTimeout(jamKabar); jamKabar = setTimeout(() => { $('#kabar').textContent = ''; }, 4500); };
+  const kosong = (judul, isi, tombol = '') => `<div class="kosong"><h3>${judul}</h3><p class="redup">${isi}</p>${tombol ? `<div class="deret">${tombol}</div>` : ''}</div>`;
+  const hariPonsel = () => Inti.tgl(new Date());
+  const namaHari = h => new Date(+h.slice(0, 4), +h.slice(5, 7) - 1, +h.slice(8, 10), 12).toLocaleDateString('id-ID', { weekday: 'long' });
+  const sebutHari = h => { const n = selisihHari(h, hariPonsel()); return n === 0 ? 'hari ini' : n === 1 ? 'kemarin' : `${namaHari(h)}, ${tglTeks(h)}`; };
+  const umurMenit = () => { const [y, m, d, j, k] = R.dibuat.split(/[-T:]/).map(Number); return Math.max(0, Math.floor((Date.now() - new Date(y, m - 1, d, j, k)) / 6e4)); };
+  const umurTeks = m => m < 2 ? 'baru saja' : m < 60 ? `${m} menit lalu` : m < 1440 ? `${Math.floor(m / 60)} jam lalu` : `${Math.floor(m / 1440)} hari lalu`;
+  const saatData = () => { const h = R.dibuat.slice(0, 10), jam = `jam ${R.dibuat.slice(11)}`; return h === hariPonsel() ? jam : `${sebutHari(h)} ${jam}`; };
+  const papan = (judul, besar, isi) => `<div class="papan"><div class="dalam"><h1>${judul}</h1><p class="besar">${besar}</p><p>${isi}</p></div></div>`;
+  const baris = (a, b, k = '') => `<div class="baris2 ${k}"><dt>${a}</dt><dd>${b}</dd></div>`;
+  const butir = (a, b, ket = '', kelas = '') => `<li><b>${a}</b><span class="kanan">${b}</span>${ket ? `<small class="${kelas}">${ket}</small>` : ''}</li>`;
+
+  /* Satu jendela berisi beberapa batang, dan yang sedang dibuka selalu terlihat di dalamnya. */
+  function batang(kunci, aktif, lebar, ke, kol, nama) {
+    const lewat = Math.floor((kunci.length - 1 - kunci.indexOf(aktif)) / lebar), dari = Math.max(0, kunci.length - (lewat + 1) * lebar), l = kunci.slice(dari, dari + lebar);
+    const d = l.map(kol), maks = Math.max(1, ...d.map(x => x.y));
+    return `<div class="grafik" role="group" aria-label="${nama}">${d.map((x, i) => `<a class="kol ${x.jalan ? 'jalan' : ''}" href="#${ke}-${l[i]}" ${l[i] === aktif ? 'aria-current="true"' : ''} aria-label="${esc(x.sebut)}, ${rp(x.y)}"><span class="n">${x.y ? rpPendek(x.y) : '0'}</span><i style="height:${(x.y / maks * 56).toFixed(1)}%"></i><span class="x">${x.x}</span></a>`).join('')}</div>
+      <div class="geser">${dari > 0 ? `<a class="tombol" href="#${ke}-${kunci[dari - 1]}">Lebih lama</a>` : ''}${lewat > 0 ? `<a class="tombol maju" href="#${ke}-${kunci[Math.min(kunci.length, dari + 2 * lebar) - 1]}">Lebih baru</a>` : ''}</div>`;
+  }
+
+  /* ---------- Hari ini ---------- */
+  const H = {};
+  function banding(d, h) {
+    if (!d.biasanya) return '';
+    const p = Math.round((d.omzet - d.biasanya) / d.biasanya * 100), batas = h === R.hariIni ? ` sampai jam ${R.dibuat.slice(11)}` : '';
+    return ` ${Math.abs(p) < 3 ? 'Sama dengan' : `${Math.abs(p)}% di ${p > 0 ? 'atas' : 'bawah'}`} rata-rata hari ${namaHari(h)}${batas}, yaitu ${rp(d.biasanya)}.`;
+  }
+  function perhatian() {
+    const out = [], ed = R.ed, mati = ed.filter(b => b.ed < R.hariIni), risiko = ed.filter(b => b.ed >= R.hariIni && b.takHabis > 0), jml = l => l.reduce((n, b) => n + (b.nilai ?? b.total ?? b.pph), 0);
+    const tambah = (id, bahaya, judul, ket, isi) => out.push({ id, bahaya, judul, ket, isi });
+    const ko = R.stok.filter(o => o.keadaan === 'kosong'), se = R.stok.filter(o => o.keadaan === 'segera').sort((a, b) => a.habis - b.habis);
+    if (mati.length) tambah('mati', 1, `${mati.length} batch sudah kedaluwarsa`, `Modal ${rp(jml(mati))}, perlu dikeluarkan dari rak`, mati.map(barisED));
+    if (ko.length) tambah('kosong', 1, `${ko.length} obat kosong`, 'Padahal biasa terjual', ko.map(barisStok));
+    const telat = R.utang.filter(m => m.tempo < R.hariIni), dekat = R.utang.filter(m => selisihHari(R.hariIni, m.tempo) <= 7);
+    if (dekat.length) tambah('utang', telat.length, telat.length ? `${telat.length} faktur PBF lewat jatuh tempo` : `${dekat.length} faktur PBF harus dibayar minggu ini`, telat.length && telat.length < dekat.length ? `Dengan yang jatuh tempo minggu ini ada ${dekat.length}, total ${rp(jml(dekat))}` : `Total ${rp(jml(dekat))}`,dekat.map(barisUtang));
+    const pt = R.pajak.some(p => p.telat);
+    if (R.pajak.length) tambah('pajak', pt, pt ? 'PPh Final ada yang lewat batas setor' : 'PPh Final bulan lalu perlu disetor', `Total ${rp(jml(R.pajak))}`, R.pajak.map(barisPajak));
+    if (se.length) tambah('segera', 0, `${se.length} obat akan habis dalam 7 hari`, 'Perkiraan dari laju penjualan', se.map(barisStok));
+    if (risiko.length) tambah('risiko', 0, `${risiko.length} batch mungkin tidak habis terjual`, 'Kedaluwarsa dalam 90 hari', risiko.map(barisED));
+    return out.sort((a, b) => !!b.bahaya - !!a.bahaya);
+  }
+  const habisTeks = o => o.stok === 0 ? ['Kosong', 'salah'] : o.habis == null ? ['Belum pernah terjual', ''] : o.habis > 365 ? ['Cukup lebih dari setahun', ''] : [o.habis < 1 ? 'Habis hari ini' : `Cukup ${o.habis} hari lagi`, o.keadaan === 'segera' ? 'awas' : ''];
+  const barisStok = o => butir(esc(o.nama), `${angka(o.stok)} ${esc(o.satuan)}`, ...habisTeks(o));
+  const barisED = b => butir(esc(b.nama), `${angka(b.sisa)} ${esc(b.satuan)}`, `${b.ed < R.hariIni ? 'Kedaluwarsa sejak' : 'Sampai'} ${tglTeks(b.ed)}, batch ${esc(b.batch)}. ${b.ed < R.hariIni ? `Modal ${rp(b.nilai)}` : b.takHabis ? `Sekitar ${angka(b.takHabis)} tidak akan terjual` : 'Diperkirakan habis terjual'}`, b.ed < R.hariIni ? 'salah' : b.takHabis ? 'awas' : '');
+  const barisUtang = m => { const n = selisihHari(R.hariIni, m.tempo); return butir(esc(m.pbf), rp(m.total), `${n < 0 ? `Lewat ${-n} hari` : n === 0 ? 'Jatuh tempo hari ini' : `${n} hari lagi`}, ${tglTeks(m.tempo)}. Faktur ${esc(m.no)}`, n < 0 ? 'salah' : n <= 7 ? 'awas' : ''); };
+  const barisPajak = p => butir(namaBulan(p.ym), rp(p.pph), `${p.telat ? 'Lewat batas setor' : 'Batas setor'} ${tglTeks(p.tempo)}`, p.telat ? 'salah' : '');
+
+  H.hari = p => {
+    const kunci = Object.keys(R.hari), h = R.hari[p] ? p : R.hariIni, d = R.hari[h], nota = d.transaksi.slice().reverse(), n = U.semua ? nota.length : 6, cek = h === R.hariIni ? perhatian() : [];
+    return papan(`Penjualan ${sebutHari(h)}`, rp(d.omzet), d.n ? `${angka(d.n)} transaksi.${banding(d, h)}` : 'Belum ada transaksi.') + pita(true) + `<div class="dalam lembar dua-sisi"><div>
+      <section><h2>Penjualan per hari</h2>${batang(kunci, h, 7, 'hari', k => ({ y: R.hari[k].omzet, jalan: k === R.hariIni, x: `${namaHari(k).slice(0, 3)}<br>${+k.slice(8)}`, sebut: `${namaHari(k)} ${tglTeks(k)}` }), 'Penjualan per hari, tekan untuk membuka harinya')}</section>
+      <section><h2>Rincian</h2><dl class="rinci">${Object.entries(METODE).map(([k, t]) => baris(t, rp(d.metode[k] || 0))).join('')}${d.diskon ? baris('Diskon yang diberikan', rp(d.diskon)) : ''}${baris('Laba kotor', rp(d.labaKotor))}${d.batal.n ? `<div class="baris2"><dt>Transaksi dibatalkan</dt><dd class="salah">${d.batal.n} nota, ${rp(d.batal.nilai)}</dd></div>` : baris('Transaksi dibatalkan', 'Tidak ada')}</dl></section></div>
+      <div>${h === R.hariIni ? `<section><h2>${cek.length ? 'Perlu diperhatikan' : 'Tidak ada yang mendesak'}</h2>${cek.length ? `<div class="cek">${cek.map(c => `<details id="cek-${c.id}" class="${c.bahaya ? 'bahaya' : ''}"><summary><strong>${c.judul}</strong><span class="redup">${c.ket}</span></summary><ul class="daftar">${c.isi.join('')}</ul></details>`).join('')}</div>` : '<p>Stok, tanggal kedaluwarsa, tagihan, dan pajak aman.</p>'}</section>` : ''}
+      <section><h2>Transaksi</h2>${nota.length ? `<ul class="daftar nota-daftar">${nota.slice(0, n).map(j => `<li><time>${j.jam}</time><b>${j.isi.slice(0, 4).map(([a, q]) => `${esc(a)}${q > 1 ? ` x${angka(q)}` : ''}`).join(', ')}${j.isi.length > 4 ? `, +${j.isi.length - 4} lagi` : ''}</b><span class="kanan">${j.batal ? `<s>${rp(j.total)}</s>` : rp(j.total)}</span><small class="${j.batal ? 'salah' : ''}">${j.batal ? 'Dibatalkan, ' : ''}${METODE[j.metode] || esc(j.metode)}, nota ${esc(j.no)}${j.diskon ? `, diskon ${rp(j.diskon)}` : ''}</small></li>`).join('')}</ul>${nota.length > n ? `<p style="margin-top:12px"><button data-a="semua" id="semua">Tampilkan ${angka(nota.length - n)} lagi</button></p>` : ''}` : kosong('Belum ada transaksi', h === R.hariIni ? 'Penjualan muncul di sini setelah kasir menyimpannya.' : 'Tidak ada penjualan yang tercatat di tanggal ini.')}</section></div></div>`;
+  };
+
+  /* ---------- Stok ---------- */
+  const SARING = () => ({ cek: ['Perlu dicek', R.stok.filter(o => o.keadaan)], ed: ['Kedaluwarsa', R.ed], semua: ['Semua', R.stok] });
+  function isiStok() {
+    const s = SARING(), kata = U.cari.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    let l = s[U.saring][1];
+    if (U.saring === 'ed') return l.length ? `<ul class="daftar">${l.map(barisED).join('')}</ul>` : kosong('Tidak ada yang kedaluwarsa', 'Semua batch masih berlaku lebih dari 90 hari.');
+    l = l.filter(o => kata.every(k => o.nama.toLowerCase().includes(k)));
+    l = U.saring === 'cek' ? l.slice().sort((a, b) => a.stok && b.stok ? a.habis - b.habis : a.stok - b.stok) : l.slice().sort((a, b) => a.nama.localeCompare(b.nama));
+    if (!l.length) return U.cari ? kosong('Tidak ditemukan', `Tidak ada obat bernama "${esc(U.cari)}".`) : R.stok.length ? kosong('Stok aman', 'Tidak ada obat kosong atau yang habis dalam 7 hari.') : kosong('Belum ada obat', 'Daftar muncul setelah obat dimasukkan di laptop kasir.');
+    return `<ul class="daftar">${l.slice(0, 200).map(barisStok).join('')}</ul>${l.length > 200 ? `<p class="redup" style="margin-top:12px">Menampilkan 200 dari ${angka(l.length)} obat. Ketik nama obat untuk mempersempit.</p>` : ''}`;
+  }
+  const pilihStok = () => Object.entries(SARING()).map(([k, [t, l]]) => `<label><input type="radio" name="saring" id="saring-${k}" value="${k}" ${U.saring === k ? 'checked' : ''}><b>${angka(l.length)}</b>${t}</label>`).join('');
+  H.stok = () => {
+    const ko = R.stok.filter(o => o.keadaan === 'kosong').length, se = R.stok.filter(o => o.keadaan === 'segera').length, m = R.terlaris.length ? R.terlaris[0].qty : 1, depan = namaBulan(Inti.geserBulan(R.hariIni.slice(0, 7), 1));
+    return papan('Stok obat', ko || se ? [ko && `${ko} kosong`, se && `${se} segera habis`].filter(Boolean).map(t => `<span>${t}</span>`).join(', ') : 'Semua cukup', R.pesan.n ? `Untuk stok sampai akhir ${depan}, ${angka(R.pesan.n)} obat perlu dipesan. Perkiraan belanja ${rp(R.pesan.biaya)}.` : `Stok cukup sampai akhir ${depan}.`) + pita() + `<div class="dalam lembar dua-sisi"><div>
+      <div class="isian cariStok"><label for="cari">Cari obat</label><input id="cari" type="search" value="${esc(U.cari)}" autocomplete="off" enterkeyhint="search"></div><fieldset class="pilihan" id="saring"><legend class="sembunyi">Tampilkan</legend>${pilihStok()}</fieldset>
+      <section style="margin-top:14px"><h2 class="sembunyi">Daftar obat</h2><div id="daftarStok" aria-live="polite">${isiStok()}</div></section></div>
+      <div><section><h2>Paling dibutuhkan 30 hari terakhir</h2>${R.terlaris.length ? `<ol class="peringkat">${R.terlaris.map(r => `<li><div><b>${esc(r.nama)}</b><span class="ang">${angka(r.qty)} ${esc(r.satuan)}</span></div><div class="bar"><i style="width:${(r.qty / m * 100).toFixed(1)}%"></i></div></li>`).join('')}</ol>` : kosong('Belum ada penjualan', 'Peringkat muncul setelah kasir dipakai.')}</section>
+      <section><h2>Modal di rak</h2><dl class="rinci">${baris('Nilai stok yang masih berlaku', rp(R.nilaiStok))}</dl></section></div></div>`;
+  };
+
+  /* ---------- Uang ---------- */
+  H.uang = p => {
+    const kunci = R.bulan.map(b => b.ym), i = Math.max(0, kunci.includes(p) ? kunci.indexOf(p) : kunci.length - 1), b = R.bulan[i], lalu = R.bulan[i - 1], kini = R.hariIni.slice(0, 7);
+    const beda = lalu && lalu.labaBersih > 0 ? Math.round((b.labaBersih - lalu.labaBersih) / lalu.labaBersih * 100) : null;
+    const ket = b.ym === kini ? `Baru berjalan ${+R.hariIni.slice(8)} hari.${lalu ? ` Laba ${namaBulan(lalu.ym)} ${rp(lalu.labaBersih)}.` : ''}` : beda == null ? '' : `${beda === 0 ? 'Sama dengan' : `${beda > 0 ? 'Naik' : 'Turun'} ${angka(Math.abs(beda))}% dari`} ${namaBulan(lalu.ym)}.`;
+    const utang = R.utang.reduce((n, m) => n + m.total, 0);
+    return papan(`Laba bersih ${namaBulan(b.ym)}`, rp(b.labaBersih), ket) + pita() + `<div class="dalam lembar dua-sisi"><div>
+      <section><h2>Penjualan per bulan</h2>${batang(kunci, b.ym, 6, 'uang', k => { const r = R.bulan.find(x => x.ym === k); return { y: r.omzet, jalan: k === kini, x: `${bulanPendek(k)}<br>${k.slice(0, 4)}`, sebut: namaBulan(k) }; }, 'Penjualan per bulan, tekan untuk membuka bulannya')}</section>
+      <section><h2>Laba rugi ${namaBulan(b.ym)}</h2><dl class="rinci">${baris('Penjualan', rp(b.omzet))}${baris('Modal obat yang terjual', rp(-b.hpp))}${baris('Laba kotor', rp(b.labaKotor), 'tebal')}${b.biaya.map(([k, n]) => baris(esc(k), rp(-n))).join('')}${b.susut ? baris('Obat musnah, rusak, hilang', rp(-b.susut)) : ''}${baris('PPh Final', rp(-b.pajak))}${baris('Laba bersih', rp(b.labaBersih), 'tebal')}</dl>${b.totalBiaya ? '' : '<p class="redup kecil" style="margin-top:10px">Gaji, listrik, dan biaya lain bulan ini belum dicatat, jadi labanya masih terlihat lebih besar.</p>'}</section></div>
+      <div><section><h2>Utang PBF ${utang ? rp(utang) : ''}</h2>${R.utang.length ? `<ul class="daftar">${R.utang.map(barisUtang).join('')}</ul>` : '<p>Semua faktur sudah lunas.</p>'}</section>
+      <section><h2>PPh Final yang belum disetor</h2>${R.pajak.length ? `<ul class="daftar">${R.pajak.map(barisPajak).join('')}</ul>` : '<p>Tidak ada yang perlu disetor.</p>'}</section></div></div>`;
+  };
+
+  /* ---------- Rangka halaman ---------- */
+  function pita(tombol) {
+    const telat = umurMenit() > MENIT_TELAT ? `<div class="telat"><div class="dalam"><p><strong>Tidak ada data baru sejak ${saatData()}.</strong> Laptop kasir mungkin mati, aplikasinya ditutup, atau internetnya putus. Angka di sini adalah keadaan terakhir yang terkirim.</p></div></div>` : '';
+    return telat + (R.contoh ? `<div class="pita"><div class="dalam"><p><b>Ini data contoh.</b> Nama, harga, dan transaksinya karangan.${tombol ? ' Coba tirukan keadaan di apotek:' : ''}</p>${tombol ? `<div class="deret"><button data-a="jual" id="tiruJual">Penjualan baru</button><button data-a="putus" id="tiruPutus">${U.putus ? 'Sambungkan lagi' : 'Internet putus'}</button></div>` : ''}</div></div>` : '');
+  }
+  const rute = () => { const h = location.hash.slice(1) || 'hari', i = h.indexOf('-'), a = i < 0 ? h : h.slice(0, i); return H[a] ? [a, i < 0 ? '' : h.slice(i + 1)] : ['hari', '']; };
+  function segar() { $('#segar').textContent = `Data terakhir ${saatData()}, ${umurTeks(umurMenit())}`; }
+  let tabLama = '';
+  function gambar() {
+    const [a, p] = rute(), pindah = tabLama && a !== tabLama;
+    /* Halaman digambar ulang tiap menit. Yang sedang dibuka atau dipilih orang harus tetap di tempatnya. */
+    const buka = [...document.querySelectorAll('details[open]')].map(d => d.id), f = document.activeElement, fokus = !f || f === document.body ? null : f.id ? `#${f.id}` : f.getAttribute('href') ? `${f.closest('nav') ? `#${f.closest('nav').id} ` : ''}a[href="${f.getAttribute('href')}"]` : f.closest('details') ? `#${f.closest('details').id} summary` : null;
+    let isi;
+    try { isi = H[a](p); } catch (e) { console.error(e); isi = papan('Halaman ini gagal dibuka', 'Ada gangguan', 'Data di laptop kasir tidak terpengaruh.') + `<div class="dalam lembar"><section><button data-a="perbarui">Coba lagi</button></section></div>`; }
+    $('#isi').innerHTML = isi;
+    $('#merek').textContent = R.apotek; segar();
+    const nav = TAB.map(([h, t]) => `<a href="#${h}" ${h === a ? 'aria-current="page"' : ''}>${t}</a>`).join('');
+    $('#atas').innerHTML = nav; $('#bawah').innerHTML = nav;
+    document.title = `${TAB.find(t => t[0] === a)[1]} | ${R.apotek}`;
+    for (const id of buka) { const d = document.getElementById(id); if (d && !pindah) d.open = true; }
+    if (pindah) { scrollTo(0, 0); $('#isi').focus({ preventScroll: true }); } else if (fokus) document.querySelector(fokus)?.focus({ preventScroll: true });
+    tabLama = a;
+  }
+  function muat() {
+    try { R = ambil(); } catch (e) {
+      console.error(e);
+      if (!R) { $('#isi').innerHTML = papan('Data belum bisa dibuka', 'Gagal memuat', 'Muat ulang halaman ini. Kalau terulang, hubungi pembuat aplikasi.'); $('#segar').textContent = 'Belum ada data'; return false; }
+    }
+    $('#perbarui').disabled = false; gambar(); return true;
+  }
+
+  const A = {
+    perbarui: () => { if (U.putus) { gambar(); kabar(`Belum ada kiriman baru. Data terakhir ${saatData()}.`); } else if (muat()) kabar('Data sudah yang terbaru.'); },
+    semua: () => { U.semua = true; gambar(); },
+    jual: () => {
+      const pilih = R.stok.map((o, i) => ({ ...o, i })).filter(o => o.stok >= 20), o = pilih[Math.floor(Math.random() * pilih.length)];
+      if (!o) return kabar('Stok contoh terlalu sedikit untuk ditirukan.');
+      const x = { t: Inti.waktu(new Date()), obatId: 'c' + String(o.i + 1).padStart(2, '0'), qty: 1 + Math.floor(Math.random() * 3), metode: Math.random() < .6 ? 'tunai' : 'qris' };
+      tambahan.push(x);
+      if (U.putus) { U.antre = (U.antre || 0) + 1; return kabar(`Terjual di kasir, tetapi belum terkirim. Menunggu: ${U.antre}.`); }
+      if (location.hash && location.hash !== '#hari') history.replaceState(null, '', '#hari');
+      muat(); kabar(`Penjualan baru ${rp(x.qty * o.harga)}: ${o.nama} x${x.qty}.`);
+    },
+    putus: () => { U.putus = !U.putus; const n = U.antre || 0; U.antre = 0; muat(); kabar(U.putus ? 'Meniru laptop yang terputus sejak 2 jam lalu.' : n ? `Tersambung lagi. ${n} penjualan yang menunggu sudah masuk.` : 'Tersambung lagi.'); },
+  };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b); });
+  document.addEventListener('input', e => {
+    if (e.target.id === 'cari') { U.cari = e.target.value; if (U.cari && U.saring !== 'semua') { U.saring = 'semua'; $('#saring-semua').checked = true; } $('#daftarStok').innerHTML = isiStok(); }
+    if (e.target.name === 'saring') { U.saring = e.target.value; if (U.saring !== 'semua') { U.cari = ''; $('#cari').value = ''; } $('#daftarStok').innerHTML = isiStok(); }
+  });
+  addEventListener('hashchange', () => { if (R) { U.semua = false; gambar(); } });
+
+  /* Setiap menit, dan begitu HP dibuka lagi, data dibaca ulang. Tidak dilakukan selagi orang mengetik. */
+  const berkala = () => { if (!R || document.hidden || document.activeElement?.id === 'cari') return; U.putus ? gambar() : muat(); };
+  setInterval(berkala, 6e4); document.addEventListener('visibilitychange', berkala);
+  setTimeout(muat, 60); /* beri waktu layar tunggu tampil dulu */
+})();
+</script>
+</body>
+</html>

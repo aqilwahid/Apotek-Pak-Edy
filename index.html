@@ -928,7 +928,8 @@ const Contoh = (() => {
     s.setelan = { id: 'setelan', contoh: true, nama: 'Apotek Contoh', alamat: 'Sumenep, Madura', telp: '', sia: '', apoteker: '', sipa: '', wp: 'op', untung: 30, omzetAwal: {}, cadangan: null, catatanStruk: 'Semoga lekas sembuh.' };
 
     const ix = I.bangunIndeks(s, hariIni);
-    for (const y of [+mulai.slice(0, 4), +hariIni.slice(0, 4)].filter((x, i, a) => a.indexOf(x) === i)) for (const b of I.pajakTahun(ix, y).bulan) {
+    /* 16 bulan bisa menyentuh tiga tahun, misalnya Oktober 2025 sampai Januari 2027. */
+    for (let y = +mulai.slice(0, 4); y <= +hariIni.slice(0, 4); y++) for (const b of I.pajakTahun(ix, y).bulan) {
       if (b.pph > 0 && b.tempo <= hariIni && b.ym < hariIni.slice(0, 7)) s.pajak.push({ id: b.ym, setor: I.tambahHari(b.tempo, -3), jumlah: b.pph, ntpn: '' });
     }
     return s;
